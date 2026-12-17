@@ -603,6 +603,14 @@
         .modal h3 { font-size: 1.12em !important; margin: 0 0 8px 0 !important; }
         /* ===== UI 优化追加：仪表盘网格 / 可点录入提示 / 回顶按钮 ===== */
         .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        #mainContent .dash-grid > .card + .card { margin-top: 0; }
+        .dash-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+        .monthly-chart-row > .card { display: flex; flex-direction: column; min-width: 0; }
+        .monthly-chart-row > .card > div:first-child { min-height: 56px; align-content: flex-start; }
+        .monthly-chart-row .chart-box { flex: 1; min-height: 280px; }
+        @media (max-width: 1280px) { .dash-grid-3 { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 1280px) and (min-width: 761px) { .dash-grid-3 > .card:nth-child(3) { grid-column: 1 / -1; } }
+        @media (max-width: 760px) { .dash-grid-3 { grid-template-columns: 1fr; } }
         .form-grid.form-grid-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
         .entry-hint { color: #b4543f; cursor: pointer; border-bottom: 1px dashed #b4543f; font-style: normal; }
         .entry-hint:hover { background: #f8efe9; }
@@ -1738,13 +1746,22 @@ body:not(.theme-apple) .pd-v { overflow-wrap: anywhere; }
 .s44-fz {
   position: sticky !important;
   z-index: 5;
-  background: #fff;
+  /* 继承所在行的底色（#fff / var(--row-alt)），免去逐格写内联背景 */
+  background: inherit;
   background-clip: padding-box;
 }
 .s44-fz b, .s44-fz strong { color: inherit; }
-.s44-fz-c0, .s44-fz-c1, .s44-fz-c2, .s44-fz-c3 {
+.s44-fz-c0 { left: var(--s44-l0, 0px); }
+.s44-fz-c1 { left: var(--s44-l1, 0px); }
+.s44-fz-c2 { left: var(--s44-l2, 0px); }
+.s44-fz-c3 { left: var(--s44-l3, 0px); }
+/* 仅冻结区最后列画分隔线，避免给 360+ 个单元格逐个加 box-shadow 拖慢首帧绘制 */
+.s44-fz-last-2.s44-fz-c1,
+.s44-fz-last-3.s44-fz-c2,
+.s44-fz-last-4.s44-fz-c3 {
   box-shadow: inset -1px 0 0 var(--paper-border, #e2dccf);
 }
+.s44-scrolled .s44-fz-last-2.s44-fz-c1,
 .s44-scrolled .s44-fz-last-3.s44-fz-c2,
 .s44-scrolled .s44-fz-last-4.s44-fz-c3 {
   box-shadow: inset -1px 0 0 var(--paper-border, #e2dccf),
@@ -1755,7 +1772,7 @@ body:not(.theme-apple) .pd-v { overflow-wrap: anywhere; }
   background: #f3eee4 !important;
 }
 .annual-table-wrap tbody tr:hover td.s44-fz { background: #f7efe7 !important; }
-body.theme-apple .s44-fz { background: #fff; }
+body.theme-apple .s44-fz { background: inherit; }
 body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !important; }
 /* ===================== S44-RELEASE-CSS END ======================= */
 </style>
@@ -1956,7 +1973,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.3.7 · 2026-12-17</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.10 · 2026-12-17</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2004,7 +2021,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.0';
+        const APP_VERSION = '2.4.10';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -2074,7 +2091,13 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                     const data = JSON.parse(raw);
                     // 迁移到压缩格式（如果LZString可用）
                     if (hasLZString()) {
-                        setTimeout(() => saveData(data), 500);
+                        setTimeout(() => {
+                            try {
+                                // S57：仅当存储仍等于本次读到的 raw 且尚无压缩键时才迁移。
+                                // 否则 500ms 内用户编辑/其他标签页保存的新数据会被这份旧快照覆盖；静默执行避免phantom「已保存」提示。
+                                if (!localStorage.getItem(STORAGE_KEY + '_c') && localStorage.getItem(STORAGE_KEY) === raw) saveData(data, true);
+                            } catch (e) {}
+                        }, 500);
                     }
                     return data;
                 } catch (e) { return getDefaultData(); }
@@ -2082,28 +2105,99 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             return getDefaultData();
         }
 
+        // ===== 流畅度：即时写原始 JSON（低延迟、关闭页面也不丢），空闲时再压缩回落 =====
+        let _pendingCompressJson = null;
+        let _pendingCompressTimer = 0;
+        let _pendingCompressIdle = 0;
+        function clearPendingCompressSchedule() {
+            if (_pendingCompressTimer) { clearTimeout(_pendingCompressTimer); _pendingCompressTimer = 0; }
+            if (_pendingCompressIdle) {
+                if (window.cancelIdleCallback) cancelIdleCallback(_pendingCompressIdle); else clearTimeout(_pendingCompressIdle);
+                _pendingCompressIdle = 0;
+            }
+        }
+        function runPendingCompress() {
+            _pendingCompressIdle = 0;
+            if (!_pendingCompressJson) return;
+            if (!hasLZString()) { _pendingCompressJson = null; return; }
+            const json = _pendingCompressJson;
+            try {
+                // S56：写回前核对 raw 仍等于本次 JSON。若快照恢复/其他标签页/导入已改写存储，
+                // 放弃本次压缩，避免旧压缩值覆盖新数据（loadData 优先读 _c）。
+                if (localStorage.getItem(STORAGE_KEY) !== json) { _pendingCompressJson = null; return; }
+                const compressed = LZString.compressToUTF16(json);
+                try {
+                    localStorage.setItem(STORAGE_KEY + '_c', compressed);
+                } catch (eSetC) {
+                    // 压缩结果写不进去（极少见配额问题）：保留原始 JSON 可读，不丢数据
+                    console.warn('后台压缩写入失败，保留原始格式:', eSetC);
+                    _pendingCompressJson = null;
+                    return;
+                }
+                try { localStorage.removeItem(STORAGE_KEY); } catch (eRm) {}
+                _pendingCompressJson = null;
+            } catch (e) {
+                console.warn('后台压缩失败，保留原始格式:', e);
+                _pendingCompressJson = null;
+            }
+        }
+        window.__hasPendingCompress = function () { return !!_pendingCompressJson; };
+        window.__flushPendingCompress = function () {
+            clearPendingCompressSchedule();
+            runPendingCompress();
+        };
+        // S56：供快照恢复等直接写存储的路径先作废待压缩任务，杜绝旧数据回写
+        window.__cancelPendingCompress = function () {
+            clearPendingCompressSchedule();
+            _pendingCompressJson = null;
+        };
+        function schedulePendingCompress() {
+            clearPendingCompressSchedule();
+            if (!_pendingCompressJson) return;
+            _pendingCompressTimer = setTimeout(function () {
+                _pendingCompressTimer = 0;
+                if (!_pendingCompressJson) return;
+                if (window.requestIdleCallback) {
+                    _pendingCompressIdle = requestIdleCallback(function () { runPendingCompress(); }, { timeout: 1000 });
+                } else runPendingCompress();
+            }, 320);
+        }
         function saveData(data, silent) {
             if (hasLZString()) {
+                let json;
+                try { json = JSON.stringify(data); } catch (eJson) {
+                    if (!silent) showToast('❌ 保存失败：数据无法序列化');
+                    console.error('保存失败:', eJson);
+                    return;
+                }
+                clearPendingCompressSchedule();
+                _pendingCompressJson = null;
+                let oldC = null;
+                try { oldC = localStorage.getItem(STORAGE_KEY + '_c'); } catch (eRead) {}
                 try {
-                    const json = JSON.stringify(data);
-                    const compressed = LZString.compressToUTF16(json);
-                    // 先删旧格式数据释放空间，再写压缩数据
-                    localStorage.removeItem(STORAGE_KEY);
-                    try {
-                        localStorage.setItem(STORAGE_KEY + '_c', compressed);
-                    } catch (eSet) {
-                        // 压缩后仍超配额，尝试回退旧格式
-                        console.warn('压缩存储空间不足，尝试清理后回退:', eSet);
-                        localStorage.removeItem(STORAGE_KEY + '_c');
-                        localStorage.setItem(STORAGE_KEY, json);
-                    }
+                    // 旧压缩键必须先移除，否则 loadData 会优先读到旧值
+                    localStorage.removeItem(STORAGE_KEY + '_c');
+                    localStorage.setItem(STORAGE_KEY, json);
+                    _pendingCompressJson = json;
+                    schedulePendingCompress();
                     if (!silent) showToast('✅ 数据已保存');
                     return;
-                } catch (e) {
-                    console.warn('LZString压缩失败，回退到原始格式:', e);
+                } catch (eRaw) {
+                    // 原始格式超配额：恢复旧压缩快照后走同步压缩（原流程）
+                    console.warn('原始格式写入失败，改为立即压缩:', eRaw);
+                    try { if (oldC) localStorage.setItem(STORAGE_KEY + '_c', oldC); } catch (eRestore) {}
+                    try {
+                        const compressed = LZString.compressToUTF16(json);
+                        localStorage.setItem(STORAGE_KEY + '_c', compressed);
+                        try { localStorage.removeItem(STORAGE_KEY); } catch (eRm2) {}
+                        if (!silent) showToast('✅ 数据已保存');
+                        return;
+                    } catch (eSet) {
+                        console.warn('压缩存储空间不足，保留现有数据:', eSet);
+                    }
                 }
             }
-            // 回退到原始格式（无压缩）
+            // 回退到原始格式（无压缩 / 极端超限）
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
                 if (!silent) showToast('⚠️ 数据已保存(未压缩)');
@@ -2114,7 +2208,10 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
 
         function refreshData() {
-            window._projects = loadData();
+            // S56：渲染读的是全局词法 _projects（let 声明不挂 window），必须刷新它本身；
+            // S55 去掉切页 loadData 后，只写 window._projects 会让「🔄 刷新」拿不到存储里的新数据。
+            _projects = loadData();
+            window._projects = _projects;
             renderCurrentTab();
             showToast('🔄 数据已刷新');
         }
@@ -2122,17 +2219,19 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         let _projects = loadData();
 
         // ===== 口径单点：三阶四验判定谓词与覆盖率（各看板共用，改口径只改这里） =====
-        function phaseHasRounds(fb) { return !!(fb && fb.threeFourCheck && (fb.threeFourCheck.inspectionRounds || []).length > 0); }
+        function roundHasData(r) { return !!(r && (String(r.score || '').trim() || String(r.date || '').trim() || String(r.type || '').trim() || String(r.team || '').trim() || (r.files || []).length)); }
+        function phaseHasRounds(fb) { return !!(fb && fb.threeFourCheck && (fb.threeFourCheck.inspectionRounds || []).some(roundHasData)); }
         function isAgentProject(p) { return !!(p && p.type === '代建'); }
         function phaseHasMeas(projectType, fb) { return projectType !== '代建' && getMeasRecords(fb).length > 0; }
         function getMeasRecords(fb) {
             const tc = fb && fb.threeFourCheck;
             if (!tc) return [];
-            if (Array.isArray(tc.measRecords) && tc.measRecords.length) {
-                return tc.measRecords.filter(r => r && r.type);
+            if (Array.isArray(tc.measRecords)) {
+                const valid = tc.measRecords.filter(r => r && String(r.type || '').trim());
+                if (valid.length) return valid;
             }
             const mc = tc.measCheck;
-            return mc && mc.type ? [{ id: mc.id || 'legacy-meas', type: mc.type, score: mc.score || '', date: mc.date || '', createdAt: mc.createdAt || '' }] : [];
+            return mc && String(mc.type || '').trim() ? [{ id: mc.id || 'legacy-meas', type: mc.type, score: mc.score || '', date: mc.date || '', createdAt: mc.createdAt || '' }] : [];
         }
         function measEsc(v) {
             return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
@@ -2185,9 +2284,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             }
             return false;
         }
-        function phaseCrConducted(fb) { const rd = fb && fb.threeFourCheck && fb.threeFourCheck.inspectionRoundsData; return !!(rd && rd[0] && rd[0].conducted); }
+        function phaseCrConducted(fb) { const rd = fb && fb.threeFourCheck && fb.threeFourCheck.inspectionRoundsData; return !!(Array.isArray(rd) && rd.some(r => r && r.conducted)); }
         function phaseConducted(fb, key) { const x = fb && fb.threeFourCheck && fb.threeFourCheck[key]; return !!(x && x.conducted); }
-        function phaseHasTwo1(fb) { return !!(fb && fb.twoOne && (fb.twoOne.indicator1 || fb.twoOne.indicator2)); }
+        function phaseHasTwo1(fb) { var t = fb && fb.twoOne; return !!(t && (t.indicator1 || t.indicator2 || (t.issuesPerHousehold !== '' && t.issuesPerHousehold != null))); }
         // 录入落月：currentFeedback → monthlyFeedbacks[本月]（监督/看板/排名读取的正是后者）
         function syncCurrentToMonth(ph) {
             if (!ph) return;
@@ -2200,7 +2299,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             var consider = function (m) { if (/^\d{4}-\d{2}$/.test(String(m || '')) && m > latest) latest = m; };
             (_projects || []).forEach(function (p) {
                 (p.phases || []).forEach(function (ph) {
-                    Object.keys(ph.monthlyFeedbacks || {}).forEach(consider);
+                    Object.keys(ph.monthlyFeedbacks || {}).forEach(function (m) { if (feedbackHasContent(ph.monthlyFeedbacks[m])) consider(m); });
                     if (feedbackHasContent(ph.currentFeedback)) consider(extractYearMonth(ph.currentFeedback.lastUpdate));
                 });
             });
@@ -2219,7 +2318,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 var t = feedbackTimeMs(s);
                 if (s && t >= lastT) { last = s; lastT = t; }
             };
-            Object.values(ph.monthlyFeedbacks || {}).forEach(function (f) { if (f && f.lastUpdate) consider(f.lastUpdate); });
+            Object.keys(ph.monthlyFeedbacks || {}).forEach(function (m) { var f = ph.monthlyFeedbacks[m]; if (f && f.lastUpdate && feedbackHasContent(f)) consider(f.lastUpdate); });
             var cf = ph.currentFeedback;
             if (cf && feedbackHasContent(cf) && cf.lastUpdate) consider(cf.lastUpdate);
             return last;
@@ -2228,8 +2327,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             var current = curYm();
             var hasCurrent = (_projects || []).some(function (p) {
                 return (p.phases || []).some(function (ph) {
-                    if ((ph.monthlyFeedbacks || {})[current]) return true;
-                    return String(ph.currentFeedback?.lastUpdate || '').substring(0, 7) === current;
+                    if (feedbackHasContent((ph.monthlyFeedbacks || {})[current])) return true;
+                    return feedbackHasContent(ph.currentFeedback) && extractYearMonth(ph.currentFeedback.lastUpdate) === current;
                 });
             });
             if (hasCurrent) return current;
@@ -2240,11 +2339,21 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         function getMonthFeedback(ph, ym, create) {
             ym = ym || getFeedbackYM();
-            if (ym === curYm()) {
-                if (create && !ph.currentFeedback) ph.currentFeedback = getDefaultFeedback();
-                return ph.currentFeedback || getDefaultFeedback();
-            }
             if (!ph.monthlyFeedbacks) ph.monthlyFeedbacks = {};
+            var mfb = ph.monthlyFeedbacks[ym];
+            if (ym === curYm()) {
+                // S54 修复：导入/QuickForm/历史 JSON 可能只有 monthlyFeedbacks[当前月] 而没有 currentFeedback，
+                // 或 currentFeedback 停留在旧月份；此时以当前月月报为准并回填 currentFeedback，避免当前月整页空白。
+                var cf = ph.currentFeedback;
+                var cfIsCur = cf && feedbackHasContent(cf) && extractYearMonth(cf.lastUpdate) === ym;
+                var mfbHas = feedbackHasContent(mfb);
+                if (mfbHas && (!cfIsCur || feedbackTimeMs(mfb.lastUpdate) > feedbackTimeMs(cf.lastUpdate))) {
+                    ph.currentFeedback = mfb;
+                    return mfb;
+                }
+                if (create && !ph.currentFeedback) ph.currentFeedback = getDefaultFeedback();
+                return ph.currentFeedback || mfb || getDefaultFeedback();
+            }
             if (create && !ph.monthlyFeedbacks[ym]) ph.monthlyFeedbacks[ym] = getDefaultFeedback();
             return ph.monthlyFeedbacks[ym] || getDefaultFeedback();
         }
@@ -2284,13 +2393,13 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 return pr[k] !== '' && pr[k] !== null && pr[k] !== undefined;
             })) return true;
             if (String(pr.note || '').trim() || String(fb.customNote || '').trim()) return true;
+            if (String(pr.stage || '').trim() || String(pr.slowestBuilding || '').trim()) return true;
+            if (pr.slowestTypes && Object.keys(pr.slowestTypes).some(function (k) { return String(pr.slowestTypes[k] == null ? '' : pr.slowestTypes[k]).trim() !== ''; })) return true;
 
             var tfc = fb.threeFourCheck || {};
-            if ((tfc.measRecords || []).length) return true;
-            if (tfc.measCheck && (tfc.measCheck.type || tfc.measCheck.score !== '' && tfc.measCheck.score != null)) return true;
-            if ((tfc.inspectionRounds || []).some(function (r) {
-                return r && (String(r.score || '').trim() || String(r.date || '').trim() || String(r.type || '').trim() || (r.files || []).length);
-            })) return true;
+            if ((tfc.measRecords || []).some(function (r) { return r && (String(r.type || '').trim() || String(r.score == null ? '' : r.score).trim()); })) return true;
+            if (tfc.measCheck && (String(tfc.measCheck.type || '').trim() || tfc.measCheck.score !== '' && tfc.measCheck.score != null)) return true;
+            if ((tfc.inspectionRounds || []).some(roundHasData)) return true;
             if ((tfc.inspectionRoundsData || []).some(function (r) {
                 return r && (r.conducted || Number(r.remaining) > 0 || String(r.scope || '').trim() || String(r.unit || '').trim() || (r.files || []).length);
             })) return true;
@@ -2333,9 +2442,10 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             fillPath(dst, 'customNote', src.customNote);
 
             var st = src.threeFourCheck || {}, dt = dst.threeFourCheck || (dst.threeFourCheck = {});
-            if (!Array.isArray(dt.measRecords)) dt.measRecords = [];
+            // 仅在源确有实测记录时才初始化/补齐，避免每次重载往旧月报里凭空多写一个空 measRecords 键（破坏幂等）
             (st.measRecords || []).forEach(function (r) {
                 if (!r) return;
+                if (!Array.isArray(dt.measRecords)) dt.measRecords = [];
                 var dup = r.id && dt.measRecords.some(function (x) { return x && x.id === r.id; });
                 if (!dup) { dt.measRecords.push(cloneFeedbackValue(r)); changed = true; }
             });
@@ -2441,7 +2551,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             var rounds = 0, meas = 0, measDenom = 0, hasFb = 0;
             actList.forEach(function (x) {
                 var fb = (x.ph.monthlyFeedbacks || {})[ym];
-                if (fb) hasFb++;
+                if (fb && feedbackHasContent(fb)) hasFb++;
                 if (phaseHasRounds(fb)) rounds++;
                 if (x.p.type !== '代建') { measDenom++; if (phaseHasMeas(x.p.type, fb)) meas++; }
             });
@@ -2451,6 +2561,39 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         function curYm() {
             var d = new Date();
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        }
+        // ===== S53：本地日期口径单点（避免 date-only 被按 UTC 解析、跨时区/凌晨差一天） =====
+        function localDateStr(d) {
+            d = d || new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+        function parseLocalDate(s) {
+            var m = String(s == null ? '' : s).trim().match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+            if (!m) return null;
+            var d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+            return isNaN(d.getTime()) ? null : d;
+        }
+        function daysFromToday(dateStr) {
+            var d = parseLocalDate(dateStr);
+            if (!d) return null;
+            var t = new Date(); t.setHours(0, 0, 0, 0);
+            return Math.round((d - t) / 86400000);
+        }
+        function addMonthsClamped(dateStr, delta) {
+            var d = parseLocalDate(dateStr);
+            if (!d) return '';
+            var y = d.getFullYear(), m = d.getMonth() + delta, day = d.getDate();
+            var lastDay = new Date(y, m + 1, 0).getDate();
+            return localDateStr(new Date(y, m, Math.min(day, lastDay)));
+        }
+        // 首页台账类模块展示“最新一次反馈”：取最新有内容的月份，兼容旧版仅 currentFeedback 的数据
+        function getLatestMonthFeedback(ph) {
+            if (!ph) return {};
+            var mfs = ph.monthlyFeedbacks || {};
+            var keys = Object.keys(mfs).filter(function (m) { return /^\d{4}-\d{2}$/.test(m) && feedbackHasContent(mfs[m]); }).sort();
+            if (keys.length) return mfs[keys[keys.length - 1]] || {};
+            if (ph.currentFeedback && feedbackHasContent(ph.currentFeedback)) return ph.currentFeedback;
+            return ph.currentFeedback || {};
         }
         function anchorTo(id) {
             var el = document.getElementById(id);
@@ -2474,9 +2617,12 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 var todayMs = new Date().setHours(0, 0, 0, 0);
                 var mkItem = function (p) {
                     var last = '';
-                    (p.phases || []).forEach(function (ph) { Object.values(ph.monthlyFeedbacks || {}).forEach(function (f) { if (f.lastUpdate && f.lastUpdate > last) last = f.lastUpdate; }); });
+                    (p.phases || []).forEach(function (ph) {
+                        var lu = getPhaseLatestUpdate(ph);
+                        if (lu && (!last || feedbackTimeMs(lu) > feedbackTimeMs(last))) last = lu;
+                    });
                     var sub = last
-                        ? '最后录入 ' + last.substring(0, 10) + '（' + Math.floor((todayMs - new Date(last.substring(0, 10))) / 86400000) + ' 天前）'
+                        ? '最后录入 ' + last.substring(0, 10) + '（' + Math.max(0, daysFromToday(last) || 0) + ' 天前）'
                         : '<span style="color:var(--danger);">从未录入</span>';
                     return '<div style="padding:7px 14px;font-size:0.8em;cursor:pointer;" onmousedown="gJump(\'' + p.id + '\')" onmouseover="this.style.background=\'#f5f1e8\'" onmouseout="this.style.background=\'#fff\'">' + p.company + '·' + p.name + '<span style="color:var(--text2);margin-left:6px;">' + p.type + '</span><div style="font-size:0.85em;color:var(--text2);">' + sub + '</div></div>';
                 };
@@ -2643,9 +2789,10 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             const parts = d.split('T')[0].split('-'); return parts[0] + '-' + parts[1] + '-' + parts[2]; }
 
         function daysBetween(d1, d2) {
-            const a = new Date(d1);
-            const b = new Date(d2);
-            return Math.ceil((b - a) / (1000 * 60 * 60 * 24));
+            const a = parseLocalDate(d1);
+            const b = parseLocalDate(d2);
+            if (!a || !b) return 0;
+            return Math.round((b - a) / (1000 * 60 * 60 * 24));
         }
 
         // ==================== 渲染引擎 ====================
@@ -2661,9 +2808,22 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
 
         // 视图重渲染时自动给侧栏注入搜索框（有项目行的侧栏）
+        // 冻结列/多行表头等需要读布局的增强延后到首帧绘制后执行，避免每次切页强制同步布局
+        let _postLayoutRaf = 0;
+        function schedulePostLayoutEnhance() {
+            if (_postLayoutRaf) return;
+            _postLayoutRaf = requestAnimationFrame(function () {
+                _postLayoutRaf = requestAnimationFrame(function () {
+                    _postLayoutRaf = 0;
+                    try { syncWrapHeadRows(); } catch (e) {}
+                    try { injectStickyCols(); } catch (e) {}
+                });
+            });
+        }
         new MutationObserver(function () {
-            injectSidebarSearch(); injectSidebarMobileToggle(); injectScrollHints(); injectChartDownloads(); injectTableSearch(); a11yize(); injectStickyCols(); syncWrapHeadRows(); injectModalClose(); syncOnlyMissingBtns();
+            injectSidebarSearch(); injectSidebarMobileToggle(); injectScrollHints(); injectChartDownloads(); injectTableSearch(); a11yize(); injectModalClose(); syncOnlyMissingBtns();
             stripChromeEmojis(document.getElementById('mainContent'));
+            schedulePostLayoutEnhance();
         }).observe(document.getElementById('mainContent'), { childList: true });
         // 弹窗挂在 body 上，单独观察一次以补右上关闭按钮（幂等）
         new MutationObserver(function () { injectModalClose(); }).observe(document.body, { childList: true });
@@ -2716,13 +2876,43 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             c.innerHTML = htmlStr;
         }
 
+        // 首页 7 张图表全部在首屏下方：先完成首屏绘制，再在空闲帧初始化，避免切页/切公司卡顿
+        let _dashChartTimer = 0, _dashChartIdle = 0, _dashChartGen = 0;
+        function cancelDashboardChartInit() {
+            _dashChartGen++;
+            if (_dashChartTimer) { clearTimeout(_dashChartTimer); _dashChartTimer = 0; }
+            if (_dashChartIdle) {
+                if (window.cancelIdleCallback) cancelIdleCallback(_dashChartIdle); else clearTimeout(_dashChartIdle);
+                _dashChartIdle = 0;
+            }
+        }
+        function scheduleDashboardCharts() {
+            cancelDashboardChartInit();
+            const gen = _dashChartGen;
+            const run = function () {
+                _dashChartIdle = 0; _dashChartTimer = 0;
+                if (gen !== _dashChartGen || currentTab !== 'dashboard') return;
+                if (!document.getElementById('chartTypeCount')) return;
+                try { initDashboardCharts(); } catch (e) { console.warn('initDashboardCharts', e); }
+            };
+            // 留出首帧时间，再等浏览器空闲（最多 350ms 兜底）
+            _dashChartTimer = setTimeout(function () {
+                _dashChartTimer = 0;
+                if (gen !== _dashChartGen || currentTab !== 'dashboard') return;
+                if (window.requestIdleCallback) _dashChartIdle = requestIdleCallback(run, { timeout: 350 });
+                else run();
+            }, 60);
+        }
+
         function renderCurrentTab() {
-            _projects = loadData();
+            // 数据已常驻 _projects（所有修改即时写存储），切页不再重复解压/JSON.parse 全量数据
+            cancelDashboardChartInit();
+            if (window._summaryChartTimer) { clearTimeout(window._summaryChartTimer); window._summaryChartTimer = 0; }
             const container = document.getElementById('mainContent');
             destroyChartsIn(container);
             // 空台账：查看类页面统一给导入引导（项目页保留，供新增项目）
             if (_projects.length === 0 && ['annual', 'monthly', 'tracking', 'summary', 'team'].includes(currentTab)) {
-                container.innerHTML = '<div class="card" style="padding:20px;"><h3 style="margin:0 0 6px 0;">padding:0;">这个页面还没有数据</h3><div class="text-sm" style="color:var(--text2);">请先导入台账 JSON（右上「📤 导入」），或到「📋 项目信息管理」新增项目后再回来。</div></div>';
+                container.innerHTML = '<div class="card" style="padding:20px;"><h3 style="margin:0 0 6px 0;">这个页面还没有数据</h3><div class="text-sm" style="color:var(--text2);">请先导入台账 JSON（右上「📤 导入」），或到「📋 项目信息管理」新增项目后再回来。</div></div>';
                 return;
             }
             var _crumbMap = { dashboard: '首页仪表盘', projects: '项目信息管理', annual: '年度竣备交付', monthly: '月度信息反馈', tracking: '反馈跟踪（明细）', summary: '月度信息汇总' };
@@ -2751,7 +2941,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                     container.innerHTML = renderDashboard();
             }
             bindEvents();
-            if (currentTab === 'dashboard') initDashboardCharts();
+            if (currentTab === 'dashboard') scheduleDashboardCharts();
             if (currentTab === 'annual') initAnnualCharts();
         }
 
@@ -2773,10 +2963,10 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             }));
             // 若本月尚无任何反馈，按最近有数月份展示并注明
             const _allYms = new Set();
-            _srcB.forEach(p => (p.phases || []).forEach(ph => Object.keys(ph.monthlyFeedbacks || {}).forEach(m => _allYms.add(m))));
+            _srcB.forEach(p => (p.phases || []).forEach(ph => Object.keys(ph.monthlyFeedbacks || {}).forEach(m => { if (feedbackHasContent(ph.monthlyFeedbacks[m])) _allYms.add(m); })));
             const _latestYm = [..._allYms].sort().pop();
             let ymUsed = ym, _ymNote = '';
-            const _monthTotal = active.reduce((s, x) => s + (((x.ph.monthlyFeedbacks || {})[ym]) ? 1 : 0), 0);
+            const _monthTotal = active.reduce((s, x) => s + (feedbackHasContent((x.ph.monthlyFeedbacks || {})[ym]) ? 1 : 0), 0);
             if (!window._boardMon && _monthTotal === 0 && _latestYm && _latestYm !== ym) {
                 ymUsed = _latestYm;
                 _ymNote = '（本月尚未填报，暂按 ' + ymUsed + ' 展示）';
@@ -2822,8 +3012,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             var _prevRounds = 0, _prevMeas = 0;
             active.forEach(function (x) {
                 var fb = (x.ph.monthlyFeedbacks || {})[_prevYm];
-                if (fb && (fb.threeFourCheck && (fb.threeFourCheck.inspectionRounds || []).length)) _prevRounds++;
-                if (x.p.type !== '代建' && fb && fb.threeFourCheck && fb.threeFourCheck.measCheck && fb.threeFourCheck.measCheck.type) _prevMeas++;
+                if (phaseHasRounds(fb)) _prevRounds++;
+                if (phaseHasMeas(x.p.type, fb)) _prevMeas++;
             });
             var _curP = pct(inspected, active.length), _prevP = pct(_prevRounds, active.length);
             var _meaP = pct(measured, measuredDenom), _prevM = pct(_prevMeas, measuredDenom);
@@ -2861,7 +3051,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             };
             const ever = (ph, key) => {
                 const fbs = Object.values(ph.monthlyFeedbacks || {});
-                if (key === 'cr') return fbs.some(fb => (fb.threeFourCheck?.inspectionRoundsData || [])[0]?.conducted);
+                if (key === 'cr') return fbs.some(fb => (fb && fb.threeFourCheck && fb.threeFourCheck.inspectionRoundsData || []).some(r => r && r.conducted));
                 if (key === 'od') return fbs.some(fb => fb.threeFourCheck?.openDay?.conducted);
                 if (key === 'je') return fbs.some(fb => fb.threeFourCheck?.jointEval?.conducted);
                 return false;
@@ -2878,7 +3068,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             [cr, od, je].forEach(a => a.sort((x, y) => y.late - x.late));
             const active = [];
             _projects.forEach(p => (p.phases || []).forEach(ph => { if ((ph.status === '在建' || ph.status === '竣备待交付') && p.type !== '代建') active.push(ph); }));
-            const noFb = active.filter(ph => !(ph.monthlyFeedbacks || {})[ymCur]).length;
+            const noFb = active.filter(ph => !feedbackHasContent((ph.monthlyFeedbacks || {})[ymCur])).length;
             const missingLabel = ymCur === curYm() ? '本月未反馈' : (ymCur + ' 未反馈');
             const total = cr.length + od.length + je.length;
             const _rowsAll = [];
@@ -2981,8 +3171,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             var _aCnt = 0, _bCnt = 0, _ymChk = curYm();
             _projects.forEach(function (p) { (p.phases || []).forEach(function (ph) {
                 var cf = ph.currentFeedback;
-                if (cf && cf.lastUpdate && String(cf.lastUpdate).substring(0, 7) === _ymChk) _aCnt++;
-                if (ph.monthlyFeedbacks && ph.monthlyFeedbacks[_ymChk]) _bCnt++;
+                if (cf && cf.lastUpdate && extractYearMonth(cf.lastUpdate) === _ymChk) _aCnt++;
+                if (ph.monthlyFeedbacks && feedbackHasContent(ph.monthlyFeedbacks[_ymChk])) _bCnt++;
             }); });
             add(_aCnt <= _bCnt, '录入落月一致性', '本月更新 ' + _aCnt + ' 个 / 已落月 ' + _bCnt + ' 个' + (_aCnt > _bCnt ? '（可点下方「同步当前值到本月」回填）' : ''));
             window._selfCheckResults = results;
@@ -3010,7 +3200,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             h += '<b>第 1 步：进入填报</b><br>顶部「月度信息反馈」→ 左侧选「显示全部」或本司。<br><br>';
             h += '<b>第 2 步：逐项录入（点击表格中的“点击录入…”字样）</b><br>';
             h += '· <b>项目概况</b>：五个分位的形象进度百分比（0–100）、最慢楼栋及七类工序完成率；<br>';
-            h += '· <b>月度实测</b>：检查类型 + 实测得分（0–100）；<br>';
+            h += '· <b>月度实测</b>：检查类型 + 实测得分（0–100）（代建项目不录实测，表格该列显示“/”）；<br>';
             h += '· <b>承接查验</b>：三轮分别勾选是否开展、填写剩余问题条数（≥0）；<br>';
             h += '· <b>交付联合验收</b>：工地开放日（客户组数、实际日期、照片）、联合评估（实际日期、照片）；<br>';
             h += '· <b>集中交付期</b>：两个1 指标（户均问题≤1条、万平米渗漏点≤1个）+ 附件；<br>';
@@ -3020,7 +3210,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             h += '<b>批量录入</b>：月度页右上「批量录入」，从 Excel 复制后粘贴。每行 6–8 列，制表符分隔：<br>';
             h += '公司　项目　标段　月检得分　实测得分　进度%　承查是否开展　承查剩余条数<br>';
             h += '<pre style="background:#1f1e1a;color:#e8e4da;border-radius:10px;padding:10px 12px;font-size:0.8em;margin:8px 0;overflow:auto;">华中\t武汉-汉江湾C1项目\t一标段\t88\t92\t45\t是\t12</pre>';
-            h += '先点「解析预览」核对匹配数（按 公司+项目名+标段名 精确匹配），再「应用」；仅匹配行生效，未匹配行会在预览中标红并跳过。得分/进度留空则不写入；类型默认记为“质检小组月检”。';
+            h += '先点「解析预览」核对匹配数（按 公司+项目名+标段名 精确匹配），再「应用」；仅匹配行生效，未匹配行会在预览中标红并跳过。得分/进度留空则不写入；类型默认记为“质检小组月检”。代建项目不录实测：命中的代建行只写月检/进度/承查，实测列自动跳过。';
             h += '</div>';
             h += '<div id="guideP2" style="font-size:0.85em;line-height:1.9;display:none;">';
             h += '<b>核对</b>：用「只看未反馈」自查本月漏项；首页「反馈监督」可看全集团填报进度与趋势。<br>';
@@ -3082,9 +3272,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 '<input id="dictSearch" type="search" placeholder="字典内搜索，回车定位" style="margin-left:auto;max-width:210px;font-size:0.78em;" onkeydown="if(event.key===\'Enter\'){dictFind(this.value)}">' +
                 '</div>';
             h += '<div style="font-size:0.85em;line-height:1.8;color:var(--text);">';
-            h += '<b id="dict-s1">一、标段状态（人工填报）</b>未开工 / 在建 / 竣备待交付 / 停工 / 集中交付期内 / 已移交物业。状态为单值枚举，统计图中"状态分布"按标段当前状态计数，属人工填报口径。代建项目仅需台账登记，不纳入覆盖率/应开展/未反馈/排名等监管统计。<br><br>';
+            h += '<b id="dict-s1">一、标段状态（人工填报）</b>未开工 / 在建 / 竣备待交付 / 停工 / 集中交付期内 / 已移交物业。状态为单值枚举，统计图中"状态分布"按标段当前状态计数，属人工填报口径。代建项目仅需台账登记，不纳入覆盖率/应开展/未反馈/排名等监管统计；代建项目不录实测（月度表实测列显示“/”且不可点，批量录入自动跳过实测列）。<br><br>';
             h += '<b id="dict-s2">二、阶段推导（系统按日期计算）</b>施工过程 → 承接查验（承查启动日已到）→ 交付验收（开放日/联评计划日已到）→ 交付后（交付日已过）。首页「反馈监督」与完整明细页的"阶段（推导）"列与人工状态对照，交付日已过但状态仍为在建/竣备待交付会标橙提示。<br><br>';
-            h += '<b id="dict-s3">三、三阶四验判定</b>月检覆盖率 = 当月反馈中有检查轮次的标段 ÷ 在建+竣备待交付标段；实测覆盖率同口径但不含代建、按"检查类型已填"计；承查/开放日/联评"计划日已过未开展"= 计划日期已过且该口径月反馈无开展标记（不追溯其他月份）；两个1 填报率 = 集中交付期内标段中指标已填的比例。代建项目仅入台账，不纳入覆盖率、应开展、未反馈、排名等监管口径。首页「反馈监督」另提供：从未录入数、超 30 天未录数、近 6 月填报率趋势（按"存在反馈记录"计）、两个1 未填清单，并可一键导出催办清单 CSV（月份/类型/公司/项目/标段/最后录入/未录天数）。<br><br>';
+            h += '<b id="dict-s3">三、三阶四验判定</b>月检覆盖率 = 当月反馈中有检查轮次的标段 ÷ 在建+竣备待交付标段；实测覆盖率同口径但不含代建、按"检查类型已填"计（代建项目不录实测）；承查/开放日/联评"计划日已过未开展"= 计划日期已过且该口径月反馈无开展标记（不追溯其他月份）；两个1 填报率 = 集中交付期内标段中指标已填的比例。代建项目仅入台账，不纳入覆盖率、应开展、未反馈、排名等监管口径。首页「反馈监督」另提供：从未录入数、超 30 天未录数、近 6 月填报率趋势（按"存在反馈记录"计）、两个1 未填清单，并可一键导出催办清单 CSV（月份/类型/公司/项目/标段/最后录入/未录天数）。<br><br>';
             h += '<b id="dict-s4">四、两个1 指标</b>指标1：户均问题 ≤ 1 条（集中交付阶段）；指标2：万平米渗漏点 ≤ 1 个（集中交付期，半年内）。当前为文本录入，达标率待数值化改造后方可自动计算。<br><br>';
             h += '<b id="dict-s5">五、图表单位与粒度</b>项目类型数量、拿地分布为"项目级/个"；状态分布、面积统计、年度竣备交付为"标段级/个或万m²"；面积图仅计已录面积，覆盖率见图内标注。<br><br>';
             h += '<b id=\"dict-s6\">六、层级视角与信息架构</b><br>页头右侧「视角」下拉（或首页「层级视角」胶囊）可选 全集团 或任一公司：切换后全程序跟随——看板、反馈监督、数据体检按视角重算；月度反馈、汇总、年度、项目页自动筛选到该公司；排名表高亮本公司；搜索把本公司项目置顶；结构图表保持全集团口径并在页面注明。视角选择会记住；页面内手动切换公司时标题会显示「当前查看」覆盖关系。项目层级通过右上「搜索项目」或项目信息管理进入，可查看单项目历史轨迹。导航保留 5 页：首页 / 项目信息管理 / 年度竣备交付 / 月度信息反馈 / 月度信息汇总。首页含四块：数据体检（字段完整性）、履约看板（本月执行指标）、反馈监督（谁没报、多久没报）、图表与台账。反馈跟踪不单列顶部导航，首页看板、反馈监督、催办和完整明细均按所选月份进入月度反馈原表更正；历史月份保存到对应 `monthlyFeedbacks[ym]`，不会误写当前月。质检小组独立台账已下线，历史检查类型数据仍保留在项目 JSON 中。<br><br><b id=\"dict-s7\">七、排名与档案</b><br>月度信息汇总页「公司月度排名」全集团口径（月检覆盖↓→实测覆盖↓→未反馈↑）；项目页「历史轨迹」查看单项目逐月进度/检查/承查/两个1 记录。<br><br><b id=\"dict-s8\">八、录入工具</b><br>月度页「批量录入」：Excel 复制 6–8 列（公司/项目/标段/月检得分/实测得分/进度%/承查是否开展/承查剩余条数），预览后仅匹配行生效；清除反馈后 8 秒内可「撤销」；数据字典页脚「运行系统自检」内含「同步当前值到本月」回填（用于旧数据落月）；项目页「导出快照」导单项目 JSON（内部格式，可被导入合并，不含附件）。<br><br><b id=\"dict-s9\">九、备份与附件</b><br>导入 JSON 会先弹确认（新增/更新计数），确认后才写入；数据存本浏览器 localStorage，附件（图片/PDF）存 IndexedDB；JSON 导出不含附件图片。换机/交接请用「导出 → 完整备份（数据+附件 ZIP）」。';
@@ -3317,17 +3507,19 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 if (!rec) return;
                 rec.total++;
                 var fb = (x.ph.monthlyFeedbacks || {})[ym];
-                if (fb) { rec.fb++; fbN++; }
+                var hasFb = !!(fb && feedbackHasContent(fb));
+                if (hasFb) { rec.fb++; fbN++; }
                 var last = getPhaseLatestUpdate(x.ph);
                 var meta = { company: x.p.company, project: x.p.name, phase: x.ph.name, kind: '月反馈' };
                 if (!last) {
                     rec.over30++; over30N++; neverN++;
                     nag.push(Object.assign({ label: x.p.company + '·' + x.p.name + '/' + x.ph.name, last: null, days: null }, meta));
                 } else {
-                    var days = Math.floor((today - new Date(last.substring(0, 10))) / 86400000);
+                    var _lastD = daysFromToday(last.substring(0, 10));
+                    var days = _lastD === null ? 0 : _lastD;
                     if (days > 30) { rec.over30++; over30N++; }
                     if (rec.oldestDays === null || days > rec.oldestDays) { rec.oldestDays = days; rec.oldestLabel = x.p.name + '/' + x.ph.name; }
-                    if (!fb) nag.push(Object.assign({ label: x.p.company + '·' + x.p.name + '/' + x.ph.name, last: last.substring(0, 10), days: days }, meta));
+                    if (!hasFb) nag.push(Object.assign({ label: x.p.company + '·' + x.p.name + '/' + x.ph.name, last: last.substring(0, 10), days: days }, meta));
                 }
             });
             // 集中交付期两个1 未填
@@ -3340,7 +3532,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 nag.push({
                     label: x.p.company + '·' + x.p.name + '/' + x.ph.name + '（两个1）',
                     last: last ? last.substring(0, 10) : null,
-                    days: last ? Math.floor((today - new Date(last.substring(0, 10))) / 86400000) : null,
+                    days: last ? (daysFromToday(last.substring(0, 10)) || 0) : null,
                     company: x.p.company, project: x.p.name, phase: x.ph.name, kind: '两个1'
                 });
             });
@@ -3397,7 +3589,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             })();
             var _trend = _months.map(function (m) {
                 var c = 0;
-                active.forEach(function (x) { if ((x.ph.monthlyFeedbacks || {})[m]) c++; });
+                active.forEach(function (x) { if (feedbackHasContent((x.ph.monthlyFeedbacks || {})[m])) c++; });
                 return { m: m, pct: active.length ? Math.round(c / active.length * 100) : 0 };
             });
             h += '<div class="trend6">';
@@ -3444,11 +3636,12 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         function renderDashboard() {
             let html = '';
             // 标题栏 + 打印按钮
-            // 数据最后更新时间（取全部反馈 lastUpdate 最大值）
+            // 数据最后更新时间（取全部有内容反馈 lastUpdate 最大值；按时间解析，避免 2026/5/22 与 2026-11-23 字符串比较错位）
             let _lastUpd = '';
-            _projects.forEach(p => (p.phases || []).forEach(ph => Object.values(ph.monthlyFeedbacks || {}).forEach(fb => {
-                if (fb.lastUpdate && fb.lastUpdate > _lastUpd) _lastUpd = fb.lastUpdate;
-            })));
+            _projects.forEach(p => (p.phases || []).forEach(ph => {
+                const _lu = getPhaseLatestUpdate(ph);
+                if (_lu && feedbackTimeMs(_lu) > feedbackTimeMs(_lastUpd)) _lastUpd = _lu;
+            }));
             html += '<div class="card dash-header-card" style="padding:10px 16px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><h3 style="margin:0;border:none;padding:0;">📊 首页仪表盘</h3><div style="display:flex;align-items:center;gap:12px;"><span class="text-sm" style="color:var(--text2);">数据最后更新：' + (_lastUpd ? _lastUpd.substring(0, 16) : '暂无反馈记录') + '</span>' + (function(){ var l = parseInt(localStorage.getItem('crccre_last_export_ts')||'0'); if(!l) return '<span class="warn-chip" onclick="showExportModal()" title="建议先导出一次完整备份">尚未备份 · 去导出</span>'; var days = Math.floor((Date.now()-l)/86400000); return days >= 7 ? '<span class="warn-chip" onclick="showExportModal()" title="建议每周完整备份一次">备份已 ' + days + ' 天 · 去备份</span>' : ''; })() + (function(){ try { var t = 0; Object.keys(localStorage).forEach(function(k){ t += ((localStorage.getItem(k) || '').length + k.length) * 2; }); if (t > 4 * 1048576) return '<span class="text-sm" style="color:var(--danger);">存储占用 ' + (t / 1048576).toFixed(1) + ' MB·建议清理</span>'; } catch(e) {} return ''; })() + '<button class="btn btn-sm btn-outline no-print" onclick="showDictModal()" title="口径与定义说明">数据字典</button><button class="btn btn-sm btn-outline no-print" onclick="window.print()">🖨️ 打印</button></div></div></div>';
             // 首页迷你锚点
             html += '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 0;">' +
@@ -3481,7 +3674,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 if (ph.status !== '未开工' && !(parseInt(ph.deliveryUnits) > 0)) health.noUnits.push(hLabel);
                 if (ph.completionTime && ph.deliveryTime && ph.completionTime > ph.deliveryTime) health.badDates.push(hLabel + '（竣备晚于交付）');
                 if (ph.status === '集中交付期内' && !ph.deliveryScope) health.noRange.push(hLabel);
-                if (ph.deliveryTime && ph.deliveryTime.substring(0, 10) <= new Date().toISOString().substring(0, 10) && (ph.status === '在建' || ph.status === '竣备待交付') && p.type !== '代建') health.stale.push(hLabel + '（交付日已过，请更新状态）');
+                if (ph.deliveryTime && ph.deliveryTime.substring(0, 10) <= localDateStr() && (ph.status === '在建' || ph.status === '竣备待交付') && p.type !== '代建') health.stale.push(hLabel + '（交付日已过，请更新状态）');
                 (function () {
                     if (ph.status !== '集中交付期内') return;
                     var _fbs = Object.values(ph.monthlyFeedbacks || {});
@@ -3692,7 +3885,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             _projects.forEach(p => {
                 (p.phases||[]).forEach(ph => {
                     if (ph.status === '停工') {
-                        var fb = ph.currentFeedback || {};
+                        var fb = getLatestMonthFeedback(ph);
                         stoppedPhases.push({ company: p.company, projName: p.name, phaseName: ph.name, type: p.type, reason: fb.customNote || '', updateTime: fb.lastUpdate || '' });
                     }
                 });
@@ -3741,7 +3934,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             _projects.forEach(p => {
                 (p.phases||[]).forEach(ph => {
                     if (ph.status === '未开工') {
-                        var ufb = ph.currentFeedback || {};
+                        var ufb = getLatestMonthFeedback(ph);
                         unstartedPhases.push({ company: p.company, projName: p.name, phaseName: ph.name, type: p.type, reason: ufb.customNote || '' });
                     }
                 });
@@ -3790,13 +3983,13 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             _projects.forEach(function(p) {
                 (p.phases||[]).forEach(function(ph) {
                     if (ph.status === '未开工' || ph.status === '已移交物业' || ph.status === '集中交付期内' || p.type === '代建' || !ph.deliveryTime) return;
-                    var delDate3 = ph.deliveryTime ? new Date(ph.deliveryTime) : null;
-                    var daysToDel = delDate3 ? Math.ceil((delDate3 - todayCR) / (1000*60*60*24)) : 999;
-                    var inspDate3 = ph.inspectionStartTime ? new Date(ph.inspectionStartTime) : null;
+                    var delDate3 = ph.deliveryTime ? parseLocalDate(ph.deliveryTime) : null;
+                    var daysToDel = delDate3 ? Math.round((delDate3 - todayCR) / (1000*60*60*24)) : 999;
+                    var inspDate3 = ph.inspectionStartTime ? parseLocalDate(ph.inspectionStartTime) : null;
                     var crReached = inspDate3 && todayCR >= inspDate3;
                     var isOverdue = delDate3 && todayCR > delDate3 && ph.status !== '集中交付期内';
                     if (daysToDel <= 120 || crReached || isOverdue) {
-                        var fb3 = ph.currentFeedback || {};
+                        var fb3 = getLatestMonthFeedback(ph);
                         var crData3 = fb3.threeFourCheck ? fb3.threeFourCheck.inspectionRoundsData || [] : [];
                         var crY = 0, crZ = 0;
                         crData3.forEach(function(r) { if (r.conducted) { crY++; crZ += parseInt(r.remaining)||0; } });
@@ -3805,11 +3998,11 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                             var crUpdateTime = fb3.lastUpdate ? fb3.lastUpdate.substring(5,10) : '';
                             var crPrefix = crUpdateTime ? '截至<b>'+crUpdateTime+'</b>，' : '';
                             crStatus = crPrefix + '已开展<b>'+crY+'</b>轮，剩余<b>'+crZ+'</b>条';
-                            var du = ph.deliveryUnits || 1;
+                            var du = parseInt(ph.deliveryUnits) || 0;
                             if (du > 0) crStatus += '，户均<b>'+(crZ/du).toFixed(2)+'</b>条';
                         } else if (daysToDel <= 120 && inspDate3 && todayCR < inspDate3) {
-                            var daysToInsp = Math.ceil((inspDate3 - todayCR) / (1000*60*60*24));
-                            var effectiveDays = delDate3 ? Math.ceil((delDate3 - inspDate3) / (1000*60*60*24)) : 0;
+                            var daysToInsp = Math.round((inspDate3 - todayCR) / (1000*60*60*24));
+                            var effectiveDays = delDate3 ? Math.round((delDate3 - inspDate3) / (1000*60*60*24)) : 0;
                             crStatus = '距离交付倒计时<b style=\"color:var(--danger);\">'+daysToDel+'</b>天，距离承接查验倒计时<b>'+daysToInsp+'</b>天，实际有效承接查验天数<b>'+effectiveDays+'</b>天';
                         } else if (isOverdue && daysToDel < 0) {
                             crStatus = '<b style=\"color:var(--danger);\">已逾期'+Math.abs(daysToDel)+'天</b>，<span style=\"color:var(--text2);\">未完成交付</span>';
@@ -3870,7 +4063,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             _projects.forEach(function(p) {
                 (p.phases||[]).forEach(function(ph) {
                     if (ph.status === '集中交付期内') {
-                        var fb4 = ph.currentFeedback || {};
+                        var fb4 = getLatestMonthFeedback(ph);
                         var t1 = fb4.twoOne || {};
                         var dStatus = '';
                         if (t1.issuesPerHousehold) dStatus += '户均问题<b>'+t1.issuesPerHousehold+'</b>条';
@@ -3946,7 +4139,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
 
         function refreshAnnualStatusChart() {
             const chart = window._chartAnnualStatus;
-            if (!chart) return;
+            if (!chart || !chart.canvas || !window.Chart || Chart.getChart(chart.canvas) !== chart) return;
             const activeYear = window._activeAnnualStatusYear || new Date().getFullYear();
             chart.data.datasets.forEach(ds => {
                 ds.hidden = ds.year !== activeYear;
@@ -3958,7 +4151,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
 
         function refreshAnnualDelChart() {
             const chart = window._chartAnnualDelivery;
-            if (!chart) return;
+            if (!chart || !chart.canvas || !window.Chart || Chart.getChart(chart.canvas) !== chart) return;
             const activeYear = window._activeAnnualDelYear || new Date().getFullYear();
             chart.data.datasets.forEach(ds => {
                 ds.hidden = ds.year !== activeYear;
@@ -4021,7 +4214,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                                         var extra2 = '';
                                         if (proj2 && (status==='停工'||status==='未开工')) {
                                             var ph2 = (proj2.phases||[]).find(function(ph){return ph.name===parts[1];});
-                                            if (ph2) { var fb2 = ph2.currentFeedback||{}; if (fb2.customNote) extra2 = ' — '+fb2.customNote; }
+                                            if (ph2) { var fb2 = getLatestMonthFeedback(ph2); if (fb2.customNote) extra2 = ' — '+fb2.customNote; }
                                         }
                                         lines2.push('  └ ' + d + extra2);
                                     });
@@ -4456,7 +4649,6 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                         for (let k = pIdx; k < pEnd; k++) {
                             const x = allPhases[k];
                             const p = x.project, ph = x.phase;
-                            const fb = ph.currentFeedback || {};
                             // 项目附加信息
                             let extraInfo = '';
                             if (p.type === '操盘') {
@@ -4481,7 +4673,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                                 extraInfo = parts.join(' | ');
                             }
                             const rowBg = projToggle % 2 === 0 ? '#fff' : 'var(--row-alt)';
-                            const _fbm = ((fb.lastUpdate||'').substring(0,7) === curYm()) ? '1' : '0';
+                            const _curYmP = curYm();
+                            const _hasCurFbP = feedbackHasContent((ph.monthlyFeedbacks || {})[_curYmP]) || (feedbackHasContent(ph.currentFeedback) && extractYearMonth(ph.currentFeedback.lastUpdate) === _curYmP);
+                            const _fbm = _hasCurFbP ? '1' : '0';
                             html += '<tr data-fbm="'+_fbm+'" style="border-left:3px solid '+accent+';background:'+rowBg+';">';
                             // 公司列 — 首行合并
                             if (k === idx) {
@@ -4720,8 +4914,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             const type = document.getElementById('np_type')?.value || '操盘';
             const area = document.getElementById('np_area')?.value || '';
             const person = document.getElementById('np_person')?.value || '';
-            const pid = 'proj_' + Date.now();
-            const phid = 'phase_' + Date.now();
+            const pid = 'proj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); // S58：随机后缀防同毫秒撞 id
+            const phid = 'phase_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
             const newProj = {
                 id: pid, name, company, area, 负责人: person, type,
                 landAcquisitionTime: '', openingTime: '', partner: '', shareRatio: '', ourLines: '',
@@ -4822,7 +5016,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         function addPhaseToEdit() {
             const container = document.getElementById('ep_phases_container');
             if (!container) return;
-            const phid = 'phase_' + Date.now();
+            const phid = 'phase_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); // S58：加随机后缀，避免同毫秒连点产生重复标段 id
             const idx = container.querySelectorAll('.phase-card').length + 1;
             const div = document.createElement('div');
             div.className = 'phase-card';
@@ -4913,22 +5107,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             if (_projects.some(x => x.id !== pid && x.company === _newCompany && (x.name || '').trim() === _newName)) {
                 showToast('该公司下已存在同名项目：' + _newName); return;
             }
-            p.name = document.getElementById('ep_name')?.value || p.name;
-            p.company = document.getElementById('ep_company')?.value || p.company;
-            p.city = (document.getElementById('ep_city')?.value || '').trim();
-            p.area = document.getElementById('ep_area')?.value || p.area;
-            p.负责人 = document.getElementById('ep_person')?.value || p.负责人;
-            p.type = document.getElementById('ep_type')?.value || p.type;
-            if (p.type === '操盘' || p.type === '代建' || p.type === '合作') p.landAcquisitionTime = document.getElementById('ep_land')
-                ?.value || p.landAcquisitionTime;
-            if (p.type === '操盘' || p.type === '合作') p.openingTime = document.getElementById('ep_open')?.value || p.openingTime;
-            if (p.type === '合作') { p.partner = document.getElementById('ep_partner')?.value || p.partner;
-                p.shareRatio = document.getElementById('ep_share')?.value || p.shareRatio;
-                p.ourLines = document.getElementById('ep_lines')?.value || p.ourLines; }
-            if (p.type === '代建') { p.owner = document.getElementById('ep_owner')?.value || p.owner;
-                p.bidWinTime = document.getElementById('ep_bid')?.value || p.bidWinTime;
-                p.agentLines = document.getElementById('ep_agentLines')?.value || p.agentLines;
-                p.brandOutput = document.getElementById('ep_brand')?.value || p.brandOutput; }
+            // S58：所有确认前置到任何内存修改之前——取消日期异常确认不再留下「半改」的项目字段
             const phaseCards = document.querySelectorAll('#ep_phases_container .phase-card');
             let _dateWarn = '';
             phaseCards.forEach(function (card) {
@@ -4938,24 +5117,49 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 if (ct && dt && ct > dt) _dateWarn = nm + '：竣备 ' + ct + ' 晚于交付 ' + dt;
             });
             if (_dateWarn && !confirm('日期逻辑异常（' + _dateWarn + '），确认仍保存？')) return;
+            // S58：删除带有反馈历史的标段前二次确认，避免静默丢失月度反馈（不可恢复）
+            const _keepIds = new Set();
+            phaseCards.forEach(function (card) { var idv = card.querySelector('.eph_id')?.value; if (idv) _keepIds.add(idv); });
+            const _dropped = (p.phases || []).filter(function (ph) {
+                return !_keepIds.has(ph.id) && (feedbackHasContent(ph.currentFeedback)
+                    || Object.keys(ph.monthlyFeedbacks || {}).some(function (m) { return feedbackHasContent(ph.monthlyFeedbacks[m]); }));
+            });
+            if (_dropped.length && !confirm('将删除 ' + _dropped.length + ' 个含反馈记录的标段（' + _dropped.map(function (ph) { return ph.name || '未命名'; }).join('、') + '），其月度反馈历史会一并移除且不可恢复。确认删除？')) return;
+            const _fv = function (id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+            p.name = _newName;
+            p.company = _newCompany;
+            p.city = _fv('ep_city');
+            p.area = _fv('ep_area');
+            p.负责人 = _fv('ep_person');
+            p.type = document.getElementById('ep_type')?.value || p.type;
+            if (p.type === '操盘' || p.type === '代建' || p.type === '合作') p.landAcquisitionTime = _fv('ep_land');
+            if (p.type === '操盘' || p.type === '合作') p.openingTime = _fv('ep_open');
+            if (p.type === '合作') { p.partner = _fv('ep_partner');
+                p.shareRatio = _fv('ep_share');
+                p.ourLines = _fv('ep_lines'); }
+            if (p.type === '代建') { p.owner = _fv('ep_owner');
+                p.bidWinTime = _fv('ep_bid');
+                p.agentLines = _fv('ep_agentLines');
+                p.brandOutput = document.getElementById('ep_brand')?.value || p.brandOutput; }
             const newPhases = [];
             phaseCards.forEach(card => {
-                const phid = card.querySelector('.eph_id')?.value;
+                const phid = card.querySelector('.eph_id')?.value || ('phase_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
                 const existing = (p.phases || []).find(ph => ph.id === phid);
                 const ph = existing || { id: phid, monthlyFeedbacks: {} };
-                ph.name = card.querySelector('.eph_name')?.value || ph.name;
-                ph.area = card.querySelector('.eph_area')?.value || ph.area;
-                ph.status = card.querySelector('.eph_status')?.value || ph.status;
-                ph.contractor = card.querySelector('.eph_contractor')?.value || ph.contractor;
-                ph.deliveryStandard = card.querySelector('.eph_ds')?.value || ph.deliveryStandard;
-                ph.deliveryUnits = parseInt(card.querySelector('.eph_du')?.value) || ph.deliveryUnits || 0;
-                ph.completionTime = card.querySelector('.eph_ct')?.value || ph.completionTime;
-                ph.deliveryTime = card.querySelector('.eph_dt')?.value || ph.deliveryTime;
-                ph.contractDeliveryTime = card.querySelector('.eph_cdt')?.value || ph.contractDeliveryTime;
-                ph.inspectionStartTime = card.querySelector('.eph_ist')?.value || ph.inspectionStartTime;
-                ph.openDayPlanTime = card.querySelector('.eph_odp')?.value || ph.openDayPlanTime;
-                ph.jointEvalPlanTime = card.querySelector('.eph_jep')?.value || ph.jointEvalPlanTime;
-                ph.deliveryScope = card.querySelector('.eph_scope')?.value || ph.deliveryScope;
+                const _pfv = function (sel) { const el = card.querySelector(sel); return el ? el.value.trim() : ''; };
+                ph.name = _pfv('.eph_name') || ph.name || '未命名标段';
+                ph.area = _pfv('.eph_area');
+                ph.status = _pfv('.eph_status') || ph.status;
+                ph.contractor = _pfv('.eph_contractor');
+                ph.deliveryStandard = _pfv('.eph_ds') || ph.deliveryStandard;
+                ph.deliveryUnits = parseInt(_pfv('.eph_du'), 10) || 0;
+                ph.completionTime = _pfv('.eph_ct');
+                ph.deliveryTime = _pfv('.eph_dt');
+                ph.contractDeliveryTime = _pfv('.eph_cdt');
+                ph.inspectionStartTime = _pfv('.eph_ist');
+                ph.openDayPlanTime = _pfv('.eph_odp');
+                ph.jointEvalPlanTime = _pfv('.eph_jep');
+                ph.deliveryScope = _pfv('.eph_scope');
                 newPhases.push(ph);
             });
             p.phases = newPhases;
@@ -4988,9 +5192,11 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         // ==================== 批量录入（Excel 粘贴 → 预览 → 应用） ====================
         function openBatchEntry() {
             if (document.getElementById('batchModal')) return;
+            // S59：清掉上一次会话的解析缓存，避免新粘贴的文本未预览时被旧 _batchRows 顶替
+            window._batchRows = null;
             var h = '<div class="modal-overlay" id="batchModal" style="display:flex;" onclick="if(event.target===this)this.remove()"><div class="modal" style="max-width:820px;">';
             h += '<h3>批量录入（写入 ' + getFeedbackYM() + '）</h3>';
-            h += '<div class="text-sm" style="margin-bottom:6px;">从 Excel 复制多行粘贴。每行 6–8 列，制表符或逗号分隔：<b>公司　项目　标段　月检得分　实测得分　进度%　承查是否开展　承查剩余条数</b>（除前三列外均可留空，填了才会写入）。进度可填单值（五道工序同值）或五值用“/”分隔（如 40/50/55/60/65 依次为室内/公区/外立面/室外/地下室）。类型默认记为“质检小组月检”。</div>';
+            h += '<div class="text-sm" style="margin-bottom:6px;">从 Excel 复制多行粘贴。每行 6–8 列，制表符或逗号分隔：<b>公司　项目　标段　月检得分　实测得分　进度%　承查是否开展　承查剩余条数</b>（除前三列外均可留空，填了才会写入；<b>代建项目不录实测</b>，实测列对代建行自动跳过）。进度可填单值（五道工序同值）或五值用“/”分隔（如 40/50/55/60/65 依次为室内/公区/外立面/室外/地下室）。类型默认记为“质检小组月检”。</div>';
             h += '<textarea id="batchText" style="width:100%;height:180px;font-size:0.8em;font-family:Consolas,monospace;" placeholder="华中\t武汉-汉江湾C1项目\t一标段\t88\t92\t45"></textarea>';
             h += '<div id="batchPreview" style="margin-top:8px;font-size:0.8em;max-height:220px;overflow:auto;"></div>';
             h += '<div class="flex-row mt-12" style="justify-content:flex-end;gap:8px;">';
@@ -5027,7 +5233,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             var h = '<div style="margin-bottom:4px;">解析 ' + rows.length + ' 行，可匹配 <b style="color:var(--success);">' + ok + '</b> 行，未匹配 <b style="color:var(--danger);">' + (rows.length - ok) + '</b> 行</div>';
             h += '<table class="list-table" style="font-size:0.9em;"><thead><tr><th>公司</th><th>项目</th><th>标段</th><th>月检</th><th>实测</th><th>进度</th><th>承查</th><th>状态</th></tr></thead><tbody>';
             rows.forEach(function (r) {
-                h += '<tr><td>' + r.company + '</td><td>' + r.project + '</td><td>' + r.phase + '</td><td>' + r.score + '</td><td>' + r.meas + '</td><td>' + r.prog + '</td><td>' + (r.crDone || '') + (r.crLeft !== '' ? ' / 剩' + r.crLeft : '') + '</td><td style="color:' + (r.match ? 'var(--success)' : 'var(--danger)') + ';">' + (r.match ? '匹配' : '未找到') + '</td></tr>';
+                var _isAgentRow = !!(r.match && r.match.p && r.match.p.type === '代建');
+                var _st = r.match ? (_isAgentRow ? '匹配·代建不录实测' : '匹配') : '未找到';
+                h += '<tr><td>' + r.company + '</td><td>' + r.project + '</td><td>' + r.phase + '</td><td>' + r.score + '</td><td>' + (r.meas ? (_isAgentRow ? '（代建跳过）' : r.meas) : '') + '</td><td>' + r.prog + '</td><td>' + (r.crDone || '') + (r.crLeft !== '' ? ' / 剩' + r.crLeft : '') + '</td><td style="color:' + (r.match ? 'var(--success)' : 'var(--danger)') + ';">' + _st + '</td></tr>';
             });
             h += '</tbody></table>';
             el.innerHTML = h;
@@ -5037,7 +5245,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             renderBatchPreview(window._batchRows);
         }
         function applyBatchEntry() {
-            var rows = window._batchRows || parseBatchEntry();
+            // S59：只要文本框在，就按当前文本重新解析并匹配——保证「应用」与用户眼前的内容一致，不再用可能过期的 _batchRows
+            var rows = document.getElementById('batchText') ? parseBatchEntry() : (window._batchRows || []);
             var okRows = rows.filter(function (r) { return r.match; });
             if (!okRows.length) { showToast('没有可应用的行'); return; }
             var today = new Date();
@@ -5059,7 +5268,21 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                         fb.threeFourCheck.inspectionRounds.push({ type: '质检小组月检', date: ds, score: score, team: '', files: [] });
                     }
                 }
-                if (r.meas !== '') fb.threeFourCheck.measCheck = { type: '质检小组月检', score: clampPct(r.meas) };
+                if (r.meas !== '' && r.match.p.type !== '代建') {
+                    // S53 修复：同步写入 measRecords（S47 起表格/看板/导出优先读取该数组），并保持 measCheck 为最后一条
+                    // S60：代建项目不录实测，命中代建行时实测列自动跳过
+                    var _tc = fb.threeFourCheck;
+                    if (!Array.isArray(_tc.measRecords) || !_tc.measRecords.length) _tc.measRecords = getMeasRecords(fb);
+                    var _mScore = clampPct(r.meas);
+                    var _mRec = _tc.measRecords.find(function (x) { return x && (x.type === '质检小组月检' || x.type === '月检'); });
+                    if (!_mRec) {
+                        _mRec = { id: 'meas_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), type: '质检小组月检', score: '', createdAt: getNow() };
+                        _tc.measRecords.push(_mRec);
+                    }
+                    _mRec.score = _mScore;
+                    _mRec.updatedAt = getNow();
+                    _tc.measCheck = Object.assign({}, _tc.measRecords[_tc.measRecords.length - 1]);
+                }
                 if (r.prog !== '') {
                     fb.progress = fb.progress || {};
                     var _keys = ['indoor', 'public', 'facade', 'outdoor', 'basement'];
@@ -5081,6 +5304,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 persistFeedback(ph, batchYM, fb);
             });
             saveData(_projects, true);
+            window._batchRows = null;
             var el = document.getElementById('batchModal');
             if (el) el.remove();
             refreshMonthlyTab();
@@ -5132,7 +5356,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                     var rounds = (fb.threeFourCheck && fb.threeFourCheck.inspectionRounds) || [];
                     var scores = rounds.map(function (r) { return parseFloat(r.score); }).filter(function (v) { return !isNaN(v); });
                     var avgScore = scores.length ? (scores.reduce(function (a, b) { return a + b; }, 0) / scores.length).toFixed(1) : '';
-                    var mc = (fb.threeFourCheck && fb.threeFourCheck.measCheck) || {};
+                    var _mrsCsv = getMeasRecords(fb);
+                    var mc = _mrsCsv.length ? _mrsCsv[_mrsCsv.length - 1] : {};
                     var measAll = formatMeasRecordsText(fb);
                     var pv = fb.progress ? ['indoor', 'public', 'facade', 'outdoor', 'basement'].map(function (k) { return parseFloat(fb.progress[k]) || 0; }) : [];
                     var avgP = pv.length ? (pv.reduce(function (a, b) { return a + b; }, 0) / 5).toFixed(1) : '';
@@ -5166,7 +5391,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                     var cy = ph.completionTime ? parseInt(ph.completionTime.substring(0, 4)) : null;
                     var dy = ph.deliveryTime ? parseInt(ph.deliveryTime.substring(0, 4)) : null;
                     if (cy !== year && dy !== year) return;
-                    var diff = (ph.completionTime && ph.deliveryTime) ? Math.round((new Date(ph.deliveryTime) - new Date(ph.completionTime)) / 86400000) : '';
+                    var diff = (ph.completionTime && ph.deliveryTime) ? daysBetween(ph.completionTime, ph.deliveryTime) : '';
                     rows.push([p.company, p.name, ph.name, ph.status, ph.deliveryStandard || '', ph.deliveryUnits || '', ph.completionTime || '', ph.deliveryTime || '', diff, ph.contractDeliveryTime || '', ph.deliveryScope || '']);
                 });
             });
@@ -5226,11 +5451,13 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             (p.phases || []).forEach(function (ph) {
                 Object.keys(ph.monthlyFeedbacks || {}).sort().forEach(function (m) {
                     var fb = ph.monthlyFeedbacks[m] || {};
+                    if (!feedbackHasContent(fb)) return; // 空壳月报不导出为历史记录
                     var pv = fb.progress ? ['indoor', 'public', 'facade', 'outdoor', 'basement'].map(function (k) { return parseFloat(fb.progress[k]) || 0; }) : [];
                     var avg = pv.length ? (pv.reduce(function (a, b) { return a + b; }, 0) / 5).toFixed(1) : '';
                     var rounds = (fb.threeFourCheck && fb.threeFourCheck.inspectionRounds) || [];
-                    var rTxt = rounds.map(function (r) { return (r.type || '') + (r.score ? ' ' + r.score : ''); }).join('；');
-                    var mc = fb.threeFourCheck && fb.threeFourCheck.measCheck;
+                    var rTxt = rounds.filter(roundHasData).map(function (r) { return (r.type || '') + (r.score ? ' ' + r.score : ''); }).join('；');
+                    var _mrsHis = getMeasRecords(fb);
+                    var mc = _mrsHis.length ? _mrsHis[_mrsHis.length - 1] : null;
                     var measAll = formatMeasRecordsText(fb);
                     var crStats = getCRStatsFromFB(fb, ph.deliveryUnits);
                     rows.push([p.name, ph.name, ph.status, m, avg, rTxt, mc && mc.type ? (mc.type + (mc.score ? ' ' + mc.score : '')) : '', crStats.y, crStats.z,
@@ -5253,18 +5480,37 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             showToast('历史轨迹已导出');
         }
 
+        // S57：删除/清理/导入/拉取后收敛各页选中态，避免指向已不存在的项目/公司导致空视图或残留筛选
+        function pruneSelectionState() {
+            var ids = new Set(_projects.map(function (p) { return p.id; }));
+            var comps = new Set(_projects.map(function (p) { return p.company; }));
+            if (window._projectsSelectedPid && !ids.has(window._projectsSelectedPid)) window._projectsSelectedPid = _projects.length ? _projects[0].id : null;
+            if (window._projectsSelectedCompany && !comps.has(window._projectsSelectedCompany)) window._projectsSelectedCompany = null;
+            if (window._monthlySelectedProjectId && !ids.has(window._monthlySelectedProjectId)) { window._monthlySelectedProjectId = null; window._monthlySelectedPhaseId = null; }
+            if (window._monthlySelectedCompany && !comps.has(window._monthlySelectedCompany)) window._monthlySelectedCompany = null;
+            if (window._annualSelectedPid && !ids.has(window._annualSelectedPid)) window._annualSelectedPid = null;
+            if (window._annualSelectedCompany && !comps.has(window._annualSelectedCompany)) window._annualSelectedCompany = null;
+            if (window._summarySelectedPid && !ids.has(window._summarySelectedPid)) window._summarySelectedPid = null;
+            if (window._summarySelectedCompany && !comps.has(window._summarySelectedCompany)) window._summarySelectedCompany = null;
+            if (window._dashCompany && !comps.has(window._dashCompany)) {
+                window._dashCompany = null;
+                try { localStorage.setItem('crccre_dash_company', ''); } catch (e) {}
+            }
+        }
+
         function deleteProject(pid) {
             var _dp = _projects.find(function (x) { return x.id === pid; });
             if (!_dp) return;
             var _ph = (_dp.phases || []).length;
             var _fbN = 0;
-            (_dp.phases || []).forEach(function (ph) { _fbN += Object.keys(ph.monthlyFeedbacks || {}).length; });
+            (_dp.phases || []).forEach(function (ph) { _fbN += Object.keys(ph.monthlyFeedbacks || {}).filter(function (m) { return feedbackHasContent(ph.monthlyFeedbacks[m]); }).length; });
             if (!confirm('删除项目「' + _dp.company + '·' + _dp.name + '」？\n含标段 ' + _ph + ' 个、月度反馈 ' + _fbN + ' 条，不可恢复。')) return;
             _projects = _projects.filter(function (x) { return x.id !== pid; });
             saveData(_projects);
             if (window._projectsSelectedPid === pid) {
                 window._projectsSelectedPid = _projects.length > 0 ? _projects[0].id : null;
             }
+            pruneSelectionState();
             renderProjectsContent();
             showToast('项目已删除');
         }
@@ -5324,16 +5570,16 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             allRows.forEach(row => {
                 const p = row.project, ph = row.phase, fb = row.fb;
                 const todayStr = today2.getFullYear()+'-'+String(today2.getMonth()+1).padStart(2,'0')+'-'+String(today2.getDate()).padStart(2,'0');
-                if (p.type !== '代建' && ph.deliveryTime && ph.deliveryTime <= thisYearEnd && ph.deliveryTime >= todayStr) {
-                    const delDate = new Date(ph.deliveryTime);
-                    const diffDays = Math.ceil((delDate - today2) / (1000*60*60*24));
+                if (p.type !== '代建' && ph.deliveryTime && ph.deliveryTime.substring(0,10) <= thisYearEnd && ph.deliveryTime.substring(0,10) >= todayStr) {
+                    const delDate = parseLocalDate(ph.deliveryTime);
+                    const diffDays = delDate ? Math.round((delDate - today2) / (1000*60*60*24)) : 0;
                     const crData = fb.threeFourCheck?.inspectionRoundsData || [];
                     const crStarted = crData.some(r => r.conducted);
                     let crY = 0, crZ = 0;
                     crData.forEach(r => { if (r.conducted) { crY++; crZ += parseInt(r.remaining)||0; } });
                     const crUnits = parseInt(ph.deliveryUnits) || 0;
                     const crM = crUnits > 0 ? (crZ / crUnits).toFixed(2) : '';
-                    const inspTime = ph.inspectionStartTime ? new Date(ph.inspectionStartTime) : null;
+                    const inspTime = ph.inspectionStartTime ? parseLocalDate(ph.inspectionStartTime) : null;
                     const crNotDue = inspTime && today2 < inspTime;
                     if (crNotDue) return; // 未到启动时间的不展示
                     let crStatus = '未启动';
@@ -5344,10 +5590,11 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 if ((ph.status === '在建' || ph.status === '竣备待交付') && p.type !== '代建') {
                     if (!measByCompany[p.company]) measByCompany[p.company] = { total: 0, measured: 0, scoreSum: 0 };
                     measByCompany[p.company].total++;
-                    const mc = fb.threeFourCheck?.measCheck;
-                    if (mc?.type) {
+                    const _mrecs = getMeasRecords(fb);
+                    const _mlast = _mrecs.length ? _mrecs[_mrecs.length - 1] : null;
+                    if (_mlast) {
                         measByCompany[p.company].measured++;
-                        if (mc.score) { measByCompany[p.company].scoreSum += parseFloat(mc.score)||0; }
+                        if (_mlast.score !== '' && _mlast.score != null) { measByCompany[p.company].scoreSum += parseFloat(_mlast.score)||0; }
                     }
                 }
             });
@@ -5436,13 +5683,14 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                         const row = allRows[k];
                         const p = row.project, ph = row.phase, fb = row.fb;
                         const updateTime = fb.lastUpdate ? fb.lastUpdate.substring(0,16) : '';
-                        const _hasMonthRecord = !!(ph.monthlyFeedbacks && ph.monthlyFeedbacks[viewYM])
-                            || (viewYM === curYm() && String(ph.currentFeedback?.lastUpdate || '').substring(0,7) === viewYM);
+                        const _mrec = ph.monthlyFeedbacks && ph.monthlyFeedbacks[viewYM];
+                        const _hasMonthRecord = !!(_mrec && feedbackHasContent(_mrec))
+                            || (viewYM === curYm() && feedbackHasContent(ph.currentFeedback) && extractYearMonth(ph.currentFeedback.lastUpdate) === viewYM);
                         const _fbm = _hasMonthRecord ? '1' : '0';
                         var _warns = [];
                         if (ph.status !== '未开工' && !(parseFloat(ph.area) > 0)) _warns.push('未录面积');
                         if (ph.status !== '未开工' && !(parseInt(ph.deliveryUnits) > 0)) _warns.push('未录户数');
-                        var _todayW = new Date().toISOString().substring(0, 10);
+                        var _todayW = localDateStr();
                         if (ph.deliveryTime && ph.deliveryTime.substring(0, 10) <= _todayW && (ph.status === '在建' || ph.status === '竣备待交付')) _warns.push('状态滞后');
                         var _wdot = _warns.length ? ('<span title="' + _warns.join('、') + '" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warning);margin-right:6px;vertical-align:middle;"></span>') : '';
                         var _noteTitle = ph.status === '未开工' ? '填写未开工原因/备注' : ph.status === '停工' ? '填写停工原因/备注' : '填写本月备注';
@@ -5464,11 +5712,12 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
 
                         if (ph.status === '在建' || ph.status === '竣备待交付') {
                             let sum7 = '';
+                            const _fbProg = fb.progress || {};
                             if (ph.status === '竣备待交付') {
-                                sum7 = fb.progress.note || '';
+                                sum7 = _fbProg.note || '';
                             } else {
-                                const stage = fb.progress.stage || '';
-                                const vals = ['indoor','public','facade','outdoor','basement'].map(k => parseFloat(fb.progress[k])||0);
+                                const stage = _fbProg.stage || '';
+                                const vals = ['indoor','public','facade','outdoor','basement'].map(k => parseFloat(_fbProg[k])||0);
                                 const avg = vals.reduce((a,b)=>a+b,0)/5;
                                 if (stage) sum7 += '<b>'+stage+'</b>';
                                 if (avg > 0) sum7 += (sum7?'<br>':'')+'进度 <b>'+avg.toFixed(1)+'%</b>';
@@ -5476,10 +5725,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                             if (sum7 && fb.lastUpdate) sum7 += '<br><span style="font-size:0.62em;color:var(--text2);">'+fb.lastUpdate.substring(0,16)+'</span>';
                             html += '<td style="cursor:pointer;font-size:0.78em;line-height:1.3;'+(sum7?'color:#b4543f;':'')+'" onclick="editProgressFeedback(\''+p.id+'\',\''+ph.id+'\')" title="点击编辑进度">'+(sum7||placeholder)+'</td>';
                             if (p.type === '代建') {
-                                // 代建项目：承接查验条线不在本台账，保留斜杠；月/季/交付评估分数允许留痕
+                                // S60：代建项目不需要录入实测——月度实测列显示“/”且不可点击（历史遗留数据只读展示）；承接查验条线同样保留斜杠
                                 let sumMeasAgent = measCellHTML(fb);
-                                if (sumMeasAgent && fb.lastUpdate) sumMeasAgent += '<br><span style="font-size:0.62em;color:var(--text2);">' + fb.lastUpdate.substring(0,16) + '</span>';
-                                html += '<td style="cursor:pointer;font-size:0.78em;line-height:1.3;' + (sumMeasAgent ? 'color:#b4543f;' : '') + '" onclick="editMonthlyMeasurement(\''+p.id+'\',\''+ph.id+'\')" title="点击录入月度/季度/交付评估实测，可保存多条">' + (sumMeasAgent || placeholder) + '</td>';
+                                html += '<td style="text-align:center;font-size:0.78em;line-height:1.3;">' + (sumMeasAgent || '<span style="color:var(--text2);">/</span>') + '</td>';
                                 html += '<td style="text-align:center;font-size:0.78em;"><span style="color:var(--text2);">/</span></td>';
                             } else {
                                 // 月度实测（同月可保留月检、季检、交付评估等多条记录）
@@ -5574,8 +5822,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         function formatCountdown(ph) {
             if (!ph.deliveryTime) return '';
             const today = new Date(); today.setHours(0,0,0,0);
-            const delDate = new Date(ph.deliveryTime);
-            const diffDays = Math.ceil((delDate - today) / (1000*60*60*24));
+            const delDate = parseLocalDate(ph.deliveryTime);
+            if (!delDate) return '';
+            const diffDays = Math.round((delDate - today) / (1000*60*60*24));
             if (diffDays > 60) return ''+diffDays+'d';
             else if (diffDays >= 30) return '<b style="color:var(--warning);">'+diffDays+'d</b>';
             else if (diffDays > 0) return '<b style="color:var(--danger);">'+diffDays+'d</b>';
@@ -5728,6 +5977,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         function editMonthlyMeasurement(pid, phid) {
             const data = getPhaseByIds(pid, phid);
             if (!data) return;
+            // S60：代建项目不录实测（表格列已显示“/”，此处兜底拦截其它入口）
+            if (data.project && data.project.type === '代建') { showToast('代建项目无需录入实测'); return; }
             const { project: p, phase: ph, fb } = data;
             if (!fb.threeFourCheck) fb.threeFourCheck = {};
             if (!Array.isArray(fb.threeFourCheck.measRecords)) fb.threeFourCheck.measRecords = getMeasRecords(fb);
@@ -5872,12 +6123,14 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             const data = getPhaseByIds(pid, phid);
             if (!data) return;
             const fb = data.fb;
+            // S53 修复：先快照旧轮次，再重建数组，否则 scope/unit/files 会被清空后读不到而丢失
+            const prevCrRounds = Array.isArray(fb.threeFourCheck.inspectionRoundsData) ? fb.threeFourCheck.inspectionRoundsData.slice() : [];
             fb.threeFourCheck.inspectionRoundsData = [];
             for (let r=1; r<=3; r++) {
                 const conductedEl = document.querySelector('.cr_conducted_modal[data-round="'+r+'"]');
                 const remainingEl = document.querySelector('.cr_remaining_modal[data-round="'+r+'"]');
                 const totalEl = document.querySelector('.cr_total_modal[data-round="'+r+'"]');
-                const oldData = fb.threeFourCheck.inspectionRoundsData?.[r-1] || {};
+                const oldData = prevCrRounds[r-1] || {};
                 fb.threeFourCheck.inspectionRoundsData.push({
                     conducted: conductedEl?.checked || false,
                     total: totalEl?.value === '' || totalEl?.value == null ? '' : clampInt(totalEl.value, 0),
@@ -5962,6 +6215,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             fb.twoOne.actualUnits = document.getElementById('del_actual')?.value || '';
             fb.twoOne.issuesPerHousehold = document.getElementById('del_issues')?.value || '';
             fb.twoOne.indicator2 = document.getElementById('del_i2')?.value || '';
+            // S53 修复：快速录入同样生成指标1总结，避免只录户均问题却被判为“两个1未填”
+            fb.twoOne.indicator1 = buildAutoIndicator1(data.project, data.phase, fb.twoOne);
             fb.lastUpdate = getNow();
             if (data && data.phase) persistFeedback(data.phase, data.ym, data.fb);
             saveData(_projects, true);
@@ -6115,7 +6370,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             document.querySelectorAll('.modal-overlay').forEach(function (ov) {
                 var m = ov.querySelector('.modal');
                 if (!m || m.querySelector('.modal-x')) return;
-                if (getComputedStyle(ov).display === 'none') return;
+                // 所有弹窗显隐均走内联 display（见各 openModal / 关闭逻辑），不在渲染热路径里 getComputedStyle 强制计算全页样式
+                if (ov.style.display === 'none' || ov.hidden) return;
                 var b = document.createElement('button');
                 b.className = 'modal-x no-print';
                 b.textContent = '✕';
@@ -6141,10 +6397,24 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             });
         }
 
+        function isS44FrozenTable(tbl) {
+            if (tbl.classList.contains('cal-grid')) return true;
+            const head = tbl.tHead && tbl.tHead.rows[0];
+            if (!head) return false;
+            const txt = Array.prototype.map.call(head.cells, function (c) { return c.textContent; }).join('|');
+            if (txt.indexOf('公司') >= 0 && txt.indexOf('项目') >= 0 && txt.indexOf('标段') >= 0 && txt.indexOf('项目概况') >= 0) return true;
+            if (txt.indexOf('项目') >= 0 && txt.indexOf('标段') >= 0 && (txt.indexOf('负责人') >= 0 || txt.indexOf('公司') >= 0) && txt.indexOf('交付范围') >= 0) return true;
+            return false;
+        }
         function injectStickyCols() {
             document.querySelectorAll('#mainContent .annual-table-wrap').forEach(function (w) {
                 var tbl = w.querySelector('table');
                 if (!tbl || tbl.dataset.stickyDone) return;
+                // 年度/月度由 S44 统一按单元格占位冻结；项目汇总大表与带 rowspan 的合并表不做粗放冻结（避免 360+ 粘性格拖慢首屏）
+                if (isS44FrozenTable(tbl) || tbl.querySelector('tbody td[rowspan], thead th[rowspan], tbody td[colspan]')) {
+                    tbl.dataset.stickyDone = '1';
+                    return;
+                }
                 var firstTh = tbl.querySelector('thead th');
                 if (!firstTh) return;
                 var w1 = firstTh.getBoundingClientRect().width;
@@ -6585,9 +6855,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
 
         function calcDueDate(dateStr, addMonths) {
             if (!dateStr) return '交付后' + addMonths + '个月';
-            const d = new Date(dateStr);
-            d.setMonth(d.getMonth() + addMonths);
-            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            const out = addMonthsClamped(dateStr, addMonths);
+            return out || '交付后' + addMonths + '个月';
         }
 
         // IndexedDB file storage to avoid localStorage quota issues
@@ -6764,22 +7033,28 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             showToast('🗑️ 文件已删除');
         }
 
+        function buildAutoIndicator1(project, phase, t1) {
+            const start = (t1 && t1.deliveryStart) || '';
+            const end = (t1 && t1.deliveryEnd) || '';
+            const actual = (t1 && t1.actualUnits) || '0';
+            const issues = (t1 && t1.issuesPerHousehold) || '0';
+            const total = parseFloat(phase && phase.deliveryUnits) || 1;
+            const rate = total > 0 ? (parseFloat(actual) / total * 100).toFixed(1) : '0.0';
+            const timeRange = start && end ? start + '至' + end : (start || end || 'XX时间段');
+            return (project && project.name || '') + '/' + (phase && phase.name || '') + '于' + timeRange + '集中交付，期间实际交付户数' + actual + '户，交付率' + rate + '%，户均问题' + issues + '条。';
+        }
+
         function updateAutoFeedback() {
             const textarea = document.getElementById('two1_i1');
             if (!textarea) return;
             const sel = getSelectedPhase();
             if (!sel) return;
-            const label = sel.project.name + '/' + sel.phase.name;
-            const start = document.getElementById('two1_delivery_start')?.value || '';
-            const end = document.getElementById('two1_delivery_end')?.value || '';
-            const actual = document.getElementById('two1_actual_units')?.value || '0';
-            const issues = document.getElementById('two1_issues_per_household')?.value || '0';
-            const total = sel.phase.deliveryUnits || 1;
-            const rate = total > 0 ? (parseInt(actual) / total * 100).toFixed(1) : '0.0';
-
-            const timeRange = start && end ? start + '至' + end : (start || end || 'XX时间段');
-            const text = label + '于' + timeRange + '集中交付，期间实际交付户数' + actual + '户，交付率' + rate + '%，户均问题' + issues + '条。';
-            textarea.value = text;
+            textarea.value = buildAutoIndicator1(sel.project, sel.phase, {
+                deliveryStart: document.getElementById('two1_delivery_start')?.value || '',
+                deliveryEnd: document.getElementById('two1_delivery_end')?.value || '',
+                actualUnits: document.getElementById('two1_actual_units')?.value || '0',
+                issuesPerHousehold: document.getElementById('two1_issues_per_household')?.value || '0'
+            });
         }
 
         function toggleCRStatus(cb) {
@@ -7020,7 +7295,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             const trackingYM = document.getElementById('trackingYM')?.value || ym;
             const _ymParts = trackingYM.split('-');
             const _monthLastDay = new Date(Number(_ymParts[0]), Number(_ymParts[1]), 0).getDate();
-            const trackingViewDate = trackingYM === curYm() ? new Date().toISOString().substring(0, 10) : trackingYM + '-' + String(_monthLastDay).padStart(2, '0');
+            const trackingViewDate = trackingYM === curYm() ? localDateStr() : trackingYM + '-' + String(_monthLastDay).padStart(2, '0');
             html += '<div class="chart-cap" style="margin:6px 0 10px;">' + (trackingYM === curYm()
                 ? '当前月请直接在「月度信息反馈」表点击对应单元格录入；“/”表示按标段阶段暂不需要录入。'
                 : '历史月份可在月度反馈表中直接更正，保存会写入对应历史月份，不会覆盖当前月。') + '</div>';
@@ -7043,7 +7318,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 '<table><thead><tr><th>所属公司</th><th>标段</th><th title="按计划节点日期推导：施工过程→承接查验→交付验收→交付后">阶段（推导）</th><th>进度</th><th>实测反馈</th><th>承查</th><th>联合评估</th><th>开放日</th></tr></thead><tbody>';
             activePhases.forEach(ap => {
                 const fb = ap.phase.monthlyFeedbacks?.[trackingYM];
-                const hasFB = !!fb;
+                const hasFB = !!(fb && feedbackHasContent(fb));
                 const progressVals = fb?.progress ? ['indoor', 'public', 'facade', 'outdoor', 'basement']
                     .map(k => parseFloat(fb.progress[k]) || 0) : [];
                 const avgProgress = progressVals.length > 0 ? (progressVals.reduce((a, b) => a + b, 0) / 5)
@@ -7115,7 +7390,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 var fbN = 0, rounds = 0, meas = 0, measD = 0, miss = 0, due = 0, two1 = 0;
                 var _cv = computeCoverage(act, selYM);
                 fbN = _cv.hasFb; rounds = _cv.rounds; meas = _cv.meas; measD = _cv.measDenom;
-                var _todayRank = new Date().toISOString().substring(0, 10);
+                var _todayRank = localDateStr();
                 act.forEach(function (x) {
                     var fb = (x.ph.monthlyFeedbacks || {})[selYM];
                     if (phaseCrDue(x.ph, _todayRank)) {
@@ -7243,16 +7518,15 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 var _rounds = 0, _meas = 0, _due = 0, _miss = 0, _two1 = 0;
                 _act.forEach(function (x) {
                     var fb = (x.ph.monthlyFeedbacks || {})[selYM];
-                    if (fb && (fb.threeFourCheck.inspectionRounds || []).length) _rounds++;
-                    if (x.p.type !== '代建' && fb && fb.threeFourCheck && fb.threeFourCheck.measCheck && fb.threeFourCheck.measCheck.type) _meas++;
-                    if (x.ph.inspectionStartTime && x.ph.inspectionStartTime.substring(0, 10) <= new Date().toISOString().substring(0, 10)) {
+                    if (phaseHasRounds(fb)) _rounds++;
+                    if (phaseHasMeas(x.p.type, fb)) _meas++;
+                    if (x.ph.inspectionStartTime && x.ph.inspectionStartTime.substring(0, 10) <= localDateStr()) {
                         _due++;
-                        var rd = fb && fb.threeFourCheck && fb.threeFourCheck.inspectionRoundsData;
-                        if (!(rd && rd[0] && rd[0].conducted)) _miss++;
+                        if (!phaseCrConducted(fb)) _miss++;
                     }
                 });
                 var _measDenom = _act.filter(function (x) { return x.p.type !== '代建'; }).length;
-                _del.forEach(function (x) { var fb = (x.ph.monthlyFeedbacks || {})[selYM]; if (fb && fb.twoOne && (fb.twoOne.indicator1 || fb.twoOne.indicator2)) _two1++; });
+                _del.forEach(function (x) { var fb = (x.ph.monthlyFeedbacks || {})[selYM]; if (phaseHasTwo1(fb)) _two1++; });
                 var _kp = function (label, val, ok, warn) {
                     var col = ok ? 'var(--success)' : (warn ? 'var(--warning)' : 'var(--danger)');
                     return '<div class="kpi"><span class="kpi-k">' + label + '</span><b class="kpi-v" style="color:' + col + ';">' + val + '</b></div>';
@@ -7266,7 +7540,11 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 html += renderCompanyRanking(selYM);
             })();
             // 当月无反馈数据提示
-            const _hasMonthData = filterProjects.some(p => (p.phases || []).some(ph => ph.monthlyFeedbacks && ph.monthlyFeedbacks[selYM]));
+            // 图表公司切换：以当前数据范围内实际存在的公司为准，保证初始高亮与图表公司一致
+            let tabCompanies = COMPANIES.filter(c => filterProjects.some(p => p.company === c));
+            if (window._dashCompany && tabCompanies.includes(window._dashCompany)) tabCompanies = [window._dashCompany];
+            const summaryTabCompany = tabCompanies[0] || '';
+            const _hasMonthData = filterProjects.some(p => (p.phases || []).some(ph => feedbackHasContent(ph.monthlyFeedbacks && ph.monthlyFeedbacks[selYM])));
             if (!_hasMonthData) {
                 html += '<div class="card" style="padding:12px 16px;border:1px solid #f1e3c9;color:#9a6a52;font-size:0.85em;">本月（' + selYM + '）在当前范围内还没有任何反馈数据。可切换到有数据的月份，或到「📝 月度信息反馈」录入后回来查看。</div>';
             }
@@ -7278,6 +7556,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             const allPhaseProgress = []; // { label, company, overall, slowest, indoor, public, facade, outdoor, basement }
 
             filterProjects.forEach(p => {
+                if (isAgentProject(p)) return; // 代建项目不纳入月度汇总三张监管图（与顶部 KPI / 首页看板口径一致）
                 (p.phases || []).forEach(ph => {
                     const label = p.name + '/' + ph.name;
                     const fb = ph.monthlyFeedbacks?.[selYM];
@@ -7316,9 +7595,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                     let perHousehold = 0, totalRemaining = 0;
                     if (fb) {
                         const crData = fb.threeFourCheck?.inspectionRoundsData || [];
-                        crData.forEach(r => { if (r.conducted) totalRemaining += r.remaining || 0; });
-                        const du = ph.deliveryUnits || 1;
-                        perHousehold = parseFloat((totalRemaining / du).toFixed(2));
+                        crData.forEach(r => { if (r.conducted) totalRemaining += parseInt(r.remaining) || 0; });
+                        const du = parseInt(ph.deliveryUnits) || 0;
+                        perHousehold = du > 0 ? parseFloat((totalRemaining / du).toFixed(2)) : 0;
                     }
                     phaseAcceptance.push({ label, company: p.company, perHousehold, remaining: totalRemaining, status: ph.status });
                 });
@@ -7329,37 +7608,33 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             if (!_hasMonthData) {
                 html += '<div class="card"><div class="chart-empty"><div class="ce-dot"></div><div class="ce-t">本月暂无反馈数据</div><div class="ce-s">可切换右上角月份查看历史；或到「月度信息反馈」录入后，这里自动生成进度、实测实量与承接查验图表。下方到期清单仍按计划日期计算。</div></div></div>';
             } else {
+            html += '<div class="dash-grid dash-grid-3 monthly-chart-row">';
             // 进度得分（公司切换TAB）
-            html += '<div class="card" style="padding:12px;margin-bottom:12px;"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">';
+            html += '<div class="card" style="padding:12px;"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">';
             html += '<span class="dash-title">在建项目进度概况</span>';
             html += '<div class="seg" id="summaryProgressTabs">';
-            COMPANIES.forEach((c, i) => {
-                if (window._dashCompany && c !== window._dashCompany) return;
-                const cProjs = filterProjects.filter(p => p.company === c);
-                if (cProjs.length === 0) return;
-                html += '<span class="' + (i === 0 ? 'on' : '') + '" onclick="switchSummaryProgressCompany(this,\'' + c + '\')" data-company="' + c + '">' + c + '</span>';
+            tabCompanies.forEach((c) => {
+                html += '<span class="' + (c === summaryTabCompany ? 'on' : '') + '" onclick="switchSummaryProgressCompany(this,\'' + c + '\')" data-company="' + c + '">' + c + '</span>';
             });
             html += '</div></div>';
-            html += '<div style="min-height:300px;"><canvas id="chartSummaryProgress"></canvas></div>' + (allPhaseProgress.length ? '' : '<div class="chart-cap">本月暂无数据</div>') + '</div>';
+            html += '<div class="chart-box" style="min-height:280px;"><canvas id="chartSummaryProgress"></canvas></div>' + (allPhaseProgress.length ? '' : '<div class="chart-cap">本月暂无数据</div>') + '</div>';
             // 实测实量得分（公司切换TAB）
-            html += '<div class="card" style="padding:12px;margin-bottom:12px;"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">';
+            html += '<div class="card" style="padding:12px;"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">';
             html += '<span class="dash-title">在建项目实测实量</span>';
             html += '<div class="seg" id="summaryScoreTabs">';
-            COMPANIES.forEach((c, i) => {
-                if (window._dashCompany && c !== window._dashCompany) return;
-                const cProjs = filterProjects.filter(p => p.company === c);
-                if (cProjs.length === 0) return;
-                html += '<span class="' + (i === 0 ? 'on' : '') + '" onclick="switchSummaryScoreCompany(this,\'' + c + '\')" data-company="' + c + '">' + c + '</span>';
+            tabCompanies.forEach((c) => {
+                html += '<span class="' + (c === summaryTabCompany ? 'on' : '') + '" onclick="switchSummaryScoreCompany(this,\'' + c + '\')" data-company="' + c + '">' + c + '</span>';
             });
             html += '</div></div>';
-            html += '<div style="min-height:300px;"><canvas id="chartSummaryScore"></canvas></div>' + (allPhaseScores.length ? '' : '<div class="chart-cap">本月暂无数据</div>') + '</div>';
+            html += '<div class="chart-box" style="min-height:280px;"><canvas id="chartSummaryScore"></canvas></div>' + (allPhaseScores.length ? '' : '<div class="chart-cap">本月暂无数据</div>') + '</div>';
             // 承接查验
-            html += '<div class="card" style="padding:12px;"><div class="dash-title" style="margin-bottom:8px;">📊 交付项目承接查验</div><div style="min-height:300px;"><canvas id="chartSummaryAcceptance"></canvas></div>' + (phaseAcceptance.length ? '' : '<div class="chart-cap">本月暂无数据</div>') + '</div>';
+            html += '<div class="card" style="padding:12px;"><div class="dash-title" style="margin-bottom:8px;">📊 交付项目承接查验</div><div class="chart-box" style="min-height:280px;"><canvas id="chartSummaryAcceptance"></canvas></div>' + (phaseAcceptance.length ? '' : '<div class="chart-cap">本月暂无数据</div>') + '</div>';
+            html += '</div>';
             }
             // 未启动承接查验的标段清单
-            const nowDate = new Date(); const nowStr = nowDate.toISOString().split('T')[0];
             const unstarted = [];
             filterProjects.forEach(p => {
+                if (isAgentProject(p)) return; // 代建项目不纳入承接查验
                 (p.phases||[]).forEach(ph => {
                     const dtYear2 = ph.deliveryTime ? parseInt(ph.deliveryTime.substring(0,4)) : null;
                     if (dtYear2 !== selYear) return;
@@ -7368,12 +7643,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                     const hasStarted = crData.some(r => r.conducted);
                     if (hasStarted) return;
                     const delDate = ph.deliveryTime || '';
-                    const theoryCR = delDate ? (()=>{const d=new Date(delDate);d.setMonth(d.getMonth()-4);return d.toISOString().split('T')[0]})() : '';
+                    const theoryCR = delDate ? addMonthsClamped(delDate, -4) : '';
                     const planCR = ph.inspectionStartTime || '';
-                    const diffDel = delDate ? Math.ceil((new Date(delDate)-nowDate)/(86400000)) : null;
-                    const diffTheory = theoryCR ? Math.ceil((new Date(theoryCR)-nowDate)/(86400000)) : null;
-                    const diffPlan = planCR ? Math.ceil((new Date(planCR)-nowDate)/(86400000)) : null;
-                    unstarted.push({company:p.company,projName:p.name,phaseName:ph.name,delDate,theoryCR,planCR,diffDel,diffTheory,diffPlan});
+                    unstarted.push({company:p.company,projName:p.name,phaseName:ph.name,delDate,theoryCR,planCR,diffDel:delDate?daysFromToday(delDate):null,diffTheory:theoryCR?daysFromToday(theoryCR):null,diffPlan:planCR?daysFromToday(planCR):null});
                 });
             });
             if (unstarted.length > 0) {
@@ -7411,8 +7683,11 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
 
             html += '</div></div></div>';
 
-            // 初始化图表
-            setTimeout(() => {
+            // 初始化图表（防连续切换月份/公司时旧定时器重复排队）
+            if (window._summaryChartTimer) clearTimeout(window._summaryChartTimer);
+            window._summaryChartTimer = setTimeout(() => {
+                window._summaryChartTimer = 0;
+                if (currentTab !== 'summary') return;
                 // 先清掉可能残留的图表实例（快速切换月份/公司时旧定时器晚到）
                 destroyChartsIn(document.getElementById('mainContent'));
                 // 实测得分图 — 默认第一家公司
@@ -7420,7 +7695,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 window._summaryScoreData = allPhaseScores;
                 window._summaryScoreColors = companyColors;
                 if (ctx1 && allPhaseScores.length > 0) {
-                    const firstCompany = COMPANIES.find(c => allPhaseScores.some(p => p.company === c)) || COMPANIES[0];
+                    const firstCompany = (summaryTabCompany && allPhaseScores.some(p => p.company === summaryTabCompany)) ? summaryTabCompany : (COMPANIES.find(c => allPhaseScores.some(p => p.company === c)) || COMPANIES[0]);
                     window._summaryScoreChart = renderSummaryScoreChart(ctx1, allPhaseScores, firstCompany, companyColors);
                 }
                 // 进度得分图
@@ -7428,7 +7703,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 window._summaryProgressData = allPhaseProgress;
                 window._summaryProgressColors = companyColors;
                 if (ctx2 && allPhaseProgress.length > 0) {
-                    const firstCompany2 = COMPANIES.find(c => allPhaseProgress.some(p => p.company === c)) || COMPANIES[0];
+                    const firstCompany2 = (summaryTabCompany && allPhaseProgress.some(p => p.company === summaryTabCompany)) ? summaryTabCompany : (COMPANIES.find(c => allPhaseProgress.some(p => p.company === c)) || COMPANIES[0]);
                     window._summaryProgressChart = renderSummaryProgressChart(ctx2, allPhaseProgress, firstCompany2, companyColors);
                 }
                 // 承接查验图
@@ -7960,13 +8235,15 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         function executeExport() {
             var checks = document.querySelectorAll(".export_company[value]:checked");
             var selected = [].map.call(checks, function(cb) { return cb.value; });
+            // S59：一个公司都不选 ≠ 全部——原来会直接导出全集团数据，现改为明确提示
+            if (selected.length === 0) { showToast('请至少选择一个公司'); return; }
             var data = loadData();
-            if (selected.length > 0 && selected.length < COMPANIES.length) {
+            if (selected.length < COMPANIES.length) {
                 data = data.filter(function(p) { return selected.includes(p.company); });
             }
             if (data.length === 0) { showToast('所选范围没有项目数据，无需导出'); return; }
             var now = getNowShort().replace(/[:\s]/g, "").substring(0, 15);
-            var label = selected.length === 0 || selected.length === COMPANIES.length ? "全部" : selected.join("-");
+            var label = selected.length === COMPANIES.length ? "全部" : selected.join("-");
             var filename = "CRCCRE_" + USER_NAME + "_" + label + "_" + now + ".json";
             var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
             var url = URL.createObjectURL(blob);
@@ -8296,9 +8573,22 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 try {
                     const raw = JSON.parse(e.target.result);
                     // 自动检测并转换 sj.json 格式
-                    const imported = convertSJFormatToInternal(raw);
-                    if (!Array.isArray(imported)) throw new Error('无法识别的数据格式，请确认JSON文件结构正确');
+                    const converted = convertSJFormatToInternal(raw);
+                    if (!Array.isArray(converted)) throw new Error('无法识别的数据格式，请确认JSON文件结构正确');
+                    // S57：过滤非对象/无标识的脏条目，避免畸形文件把数字/字符串塞进台账并持久化
+                    // S59：仅有 name 无 id 的条目补齐 id（同公司同名沿用既有 id，避免重复导入叠加），并补齐缺 id 的标段，杜绝「无 id 幽灵项目」
+                    const imported = converted.filter(function (p) { return p && typeof p === 'object' && !Array.isArray(p) && (p.id || p.name); }).map(function (p) {
+                        if (!p.id) {
+                            var same = _projects.find(function (x) { return (x.company || '') === (p.company || '') && (x.name || '') === (p.name || ''); });
+                            p.id = same ? same.id : ('proj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+                        }
+                        (Array.isArray(p.phases) ? p.phases : []).forEach(function (ph) {
+                            if (ph && typeof ph === 'object' && !ph.id) ph.id = 'phase_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                        });
+                        return p;
+                    });
                     if (imported.length === 0) { showToast('导入文件中没有有效项目，未做任何改动'); return; }
+                    if (imported.length !== converted.length) console.warn('导入已过滤无效条目:', converted.length - imported.length);
                     // 先预览再确认
                     var _existing = new Set(_projects.map(p => p.id));
                     var _newN = imported.filter(ip => !_existing.has(ip.id)).length;
@@ -8355,6 +8645,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                     if (idx >= 0) { _projects[idx] = ip; existingIds.delete(ip.id); _updated++; }
                     else { _projects.push(ip); _added++; }
                 });
+                pruneSelectionState();
                 var _s50Import = migrateCurrentFeedbackToMonthly();
                 saveData(_projects, true);
                 renderCurrentTab();
@@ -8387,8 +8678,10 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             var _affected = _projects.filter(function(p){ return selected.includes(p.company); }).length;
             if (confirm("确定删除以下公司所有项目数据吗？\n" + selected.join("、") + "\n影响项目 " + _affected + " 个（含全部标段与月度反馈）\n此操作不可恢复！")) {
                 _projects = _projects.filter(function(p) { return !selected.includes(p.company); });
+                pruneSelectionState();
                 saveData(_projects);
                 showToast("已清除 " + selected.length + " 个公司数据");
+                renderCurrentTab();
             }
             document.getElementById("cleanModal").style.display = "none";
         }
@@ -8473,6 +8766,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                         }
                     });
                     _projects = Object.values(dedup);
+                    pruneSelectionState();
                     ensureS50MigrationBackup();
                     var _s50Quick = migrateCurrentFeedbackToMonthly();
                     saveData(_projects);
@@ -8736,11 +9030,12 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
   function start() {
     enhance();
     var mc = document.getElementById('mainContent') || document.body;
-    new MutationObserver(run).observe(mc, { childList: true, subtree: true });
-    window.addEventListener('resize', debounce(applySticky, 200));
-    // 字体/表格布局稳定后补一次列宽
-    setTimeout(applySticky, 400);
-    setTimeout(applySticky, 1200);
+    new MutationObserver(run).observe(mc, { childList: true });
+    // S56：年度甘特冻结已由 S44 统一接管（enhance 里 applySticky 早已停用）。
+    // 下面三个休眠钩子仍会在 resize/启动定时里给 S44 冻结格写内联 left，造成瞬时或残留偏移冲突，一并停用。
+    // window.addEventListener('resize', debounce(applySticky, 200));
+    // setTimeout(applySticky, 400);
+    // setTimeout(applySticky, 1200);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
@@ -8764,8 +9059,12 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
 
   function syncSidebarSearch() {
     document.querySelectorAll('.sidebar-nav').forEach(function (nav) {
+      if (nav.dataset.s44HeadH === '1') return;
       var h = nav.querySelector('.sidebar-header');
-      if (h) nav.style.setProperty('--s44-head-h', (h.offsetHeight || 30) + 'px');
+      if (h) {
+        nav.style.setProperty('--s44-head-h', (h.offsetHeight || 30) + 'px');
+        nav.dataset.s44HeadH = '1';
+      }
     });
   }
 
@@ -8782,13 +9081,16 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
   }
 
   function rowBackground(tr) {
-    var bg = getComputedStyle(tr).backgroundColor;
-    return (!bg || bg === 'rgba(0, 0, 0, 0)') ? '#ffffff' : bg;
+    // 行底色均来自渲染时的内联 background（#fff / var(--row-alt)），不强制 getComputedStyle
+    return tr.style.backgroundColor || '#ffffff';
   }
 
   function freezeTable(table, cfg) {
     var head = table.tHead && table.tHead.rows[0];
     if (!head || head.cells.length < cfg.cols) return false;
+    // S56：隐藏/未布局的表（折叠区块、display:none）量不到列宽，先不冻结，
+    // 避免加上 sticky 类却没有偏移变量，展开后冻结列全部叠在 left:0
+    if (!table.getClientRects().length) return false;
 
     // 年度表原有 S39 前两列冻结增强会与本层冲突，移除它的标记，由 S44 统一计算。
     table.querySelectorAll('.sticky-col,.sticky-col2').forEach(function (el) {
@@ -8796,33 +9098,22 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
       if (el.style.left && el.dataset.s44OldLeft !== '1') el.style.left = '';
     });
 
-    var widths = [];
-    for (var i = 0; i < cfg.cols; i++) {
-      widths.push(head.cells[i].getBoundingClientRect().width);
-    }
-    if (widths.some(function (w) { return !w; })) return false;
-    var lefts = [0];
-    for (var j = 1; j < cfg.cols; j++) lefts.push(lefts[j - 1] + widths[j - 1]);
-
     for (var h = 0; h < cfg.cols; h++) {
       var th = head.cells[h];
       th.classList.add('s44-fz', 's44-fz-c' + h, 's44-fz-last-' + cfg.cols);
-      th.style.left = lefts[h] + 'px';
     }
 
     Array.prototype.forEach.call(table.tBodies, function (tb) {
       var occ = {};
       Array.prototype.forEach.call(tb.rows, function (tr, r) {
         if (!occ[r]) occ[r] = {};
-        var ci = 0, bg = rowBackground(tr);
+        var ci = 0;
         Array.prototype.forEach.call(tr.cells, function (td) {
           while (occ[r][ci]) ci++;
           var col = ci;
           var rs = td.rowSpan || 1, cs = td.colSpan || 1;
           if (col < cfg.cols) {
             td.classList.add('s44-fz', 's44-fz-c' + col, 's44-fz-last-' + cfg.cols);
-            td.style.left = lefts[col] + 'px';
-            td.style.backgroundColor = bg;
           }
           for (var rr = r; rr < r + rs; rr++) {
             if (!occ[rr]) occ[rr] = {};
@@ -8833,6 +9124,17 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
       });
     });
 
+    // 先加 sticky 标记再做一次测量：sticky 会让表格列宽发生细微变化，按最终列宽算偏移才不叠列
+    var widths = [];
+    for (var i = 0; i < cfg.cols; i++) {
+      widths.push(head.cells[i].getBoundingClientRect().width);
+    }
+    if (widths.some(function (w) { return !w; })) return false;
+    var lefts = [0];
+    for (var j = 1; j < cfg.cols; j++) lefts.push(lefts[j - 1] + widths[j - 1]);
+    // 用表格级 CSS 变量承载偏移，避免给每个单元格逐个写 style.left 触发反复样式失效
+    for (var q = 0; q < cfg.cols; q++) table.style.setProperty('--s44-l' + q, lefts[q] + 'px');
+
     var wrap = table.closest('.annual-table-wrap');
     if (wrap && !wrap.dataset.s44ScrollBound) {
       wrap.dataset.s44ScrollBound = '1';
@@ -8842,19 +9144,37 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
     }
     if (wrap) wrap.classList.toggle('s44-scrolled', wrap.scrollLeft > 2);
     table.dataset.s44Fz = cfg.kind;
+    // S42/S45 增强约 140~220ms 后改写单元格内容会微调列宽；360ms 再校准一次冻结列偏移
+    setTimeout(function () {
+      if (!table.isConnected || table.dataset.s44Fz !== cfg.kind) return;
+      refreshFreezeOffsets(table, cfg);
+    }, 360);
     return true;
+  }
+
+  // 表格内容在渲染后仍会被 S42/S45 增强改写（排行条/日标/去重），列宽会微调；只刷新 CSS 偏移变量，成本很低
+  function refreshFreezeOffsets(table, cfg) {
+    var head = table.tHead && table.tHead.rows[0];
+    if (!head || head.cells.length < cfg.cols) return;
+    var widths = [];
+    for (var i = 0; i < cfg.cols; i++) widths.push(head.cells[i].getBoundingClientRect().width);
+    if (widths.some(function (w) { return !w; })) return;
+    var lefts = [0];
+    for (var j = 1; j < cfg.cols; j++) lefts.push(lefts[j - 1] + widths[j - 1]);
+    for (var q = 1; q < cfg.cols; q++) table.style.setProperty('--s44-l' + q, lefts[q] + 'px');
   }
 
   function applyFreeze() {
     syncSidebarSearch();
     document.querySelectorAll('#mainContent .annual-table-wrap table').forEach(function (table) {
       var cfg = tableKind(table);
-      if (!cfg || table.dataset.s44Fz === cfg.kind) return;
+      if (!cfg) return;
+      if (table.dataset.s44Fz === cfg.kind) { refreshFreezeOffsets(table, cfg); return; }
       freezeTable(table, cfg);
     });
   }
 
-  var run = debounce(applyFreeze, 160);
+  var run = debounce(applyFreeze, 60);
   function relayout() {
     document.querySelectorAll('table[data-s44-fz]').forEach(function (t) {
       var kind = t.dataset.s44Fz;
@@ -8863,12 +9183,14 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
       t.querySelectorAll('.s44-fz').forEach(function (el) { el.style.left = ''; });
       t.dataset.s44FzPending = kind;
     });
+    document.querySelectorAll('.sidebar-nav').forEach(function (n) { delete n.dataset.s44HeadH; });
     applyFreeze();
   }
 
   function start() {
     applyFreeze();
-    new MutationObserver(run).observe(document.body, { childList: true, subtree: true });
+    var _mc = document.getElementById('mainContent') || document.body;
+    new MutationObserver(run).observe(_mc, { childList: true });
     window.addEventListener('resize', debounce(relayout, 220));
     setTimeout(applyFreeze, 500);
     setTimeout(applyFreeze, 1400);
@@ -8920,7 +9242,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         var fbs = ph.monthlyFeedbacks || {};
         Object.keys(fbs).forEach(function (ym) {
           var fb = fbs[ym];
-          if (fb && (fb.lastUpdate || ym)) out.push({ p: p, ph: ph, ym: ym, fb: fb });
+          if (feedbackHasContent(fb)) out.push({ p: p, ph: ph, ym: ym, fb: fb });
         });
       });
     });
@@ -8930,7 +9252,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
     var latest = '', latestYm = '';
     allFeedbacks().forEach(function (x) {
       var u = x.fb.lastUpdate || '';
-      if (u && (!latest || new Date(u).getTime() > new Date(latest).getTime())) latest = u;
+      if (u && feedbackTimeMs(u) > feedbackTimeMs(latest)) latest = u;
       var ym = x.ym || ymOf(u);
       if (ym && (!latestYm || ym > latestYm)) latestYm = ym;
     });
@@ -9087,14 +9409,14 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
       var fbs = ph.monthlyFeedbacks || {};
       Object.keys(fbs).forEach(function (ym) {
         var fb = fbs[ym];
-        if (fb && (fb.lastUpdate || fb.progress || fb.threeFourCheck || fb.customNote)) {
+        if (feedbackHasContent(fb)) {
           rows.push({ ph: ph, ym: ym, fb: fb });
         }
       });
     });
     rows.sort(function (a, b) {
-      var ta = new Date(a.fb.lastUpdate || a.ym + '-01').getTime();
-      var tb = new Date(b.fb.lastUpdate || b.ym + '-01').getTime();
+      var ta = feedbackTimeMs(a.fb.lastUpdate) || (parseLocalDate(a.ym + '-01') || new Date(0)).getTime();
+      var tb = feedbackTimeMs(b.fb.lastUpdate) || (parseLocalDate(b.ym + '-01') || new Date(0)).getTime();
       return tb - ta;
     });
     rows = rows.slice(0, 6);
@@ -9132,9 +9454,14 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
       } catch (e2) { return false; }
     }
   }
-  function snapshotAfterSave() {
+  function snapshotAfterSave(retry) {
     var now = Date.now();
     if (now - SNAP_LAST < 300000) return;
+    // 等后台压缩完成后再快照，避免把 328KB 原始 JSON 双份塞进快照区（S56：最多重试 40 次≈20s，防异常悬挂）
+    if (typeof window.__hasPendingCompress === 'function' && window.__hasPendingCompress()) {
+      if ((retry || 0) < 40) setTimeout(function () { snapshotAfterSave((retry || 0) + 1); }, 500);
+      return;
+    }
     var keyC = SNAP_KEY.replace('_s45_snapshots', '_c');
     var keyRaw = SNAP_KEY.replace('_s45_snapshots', '');
     var raw = localStorage.getItem(keyC) || localStorage.getItem(keyRaw);
@@ -9180,6 +9507,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         if (!s) return;
         if (!window.confirm('确定恢复到 ' + new Date(s.ts).toLocaleString() + ' 的快照？当前数据会先另存为应急副本，然后页面刷新。')) return;
         try {
+          // S56：先作废尚未执行的后台压缩，避免恢复写入后被旧压缩值回写覆盖
+          if (typeof window.__cancelPendingCompress === 'function') window.__cancelPendingCompress();
           var keyC = STORAGE_KEY + '_c', keyRaw = STORAGE_KEY;
           var cur = localStorage.getItem(keyC) || localStorage.getItem(keyRaw);
           if (cur) localStorage.setItem(STORAGE_KEY + '_s45_emergency_' + Date.now(), cur);
@@ -9218,7 +9547,8 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
   installSnapshotHook();
   function start() {
     run();
-    new MutationObserver(run).observe(document.body, { childList: true, subtree: true });
+    var _mc = document.getElementById('mainContent') || document.body;
+    new MutationObserver(run).observe(_mc, { childList: true });
     setTimeout(run, 600);
     setTimeout(run, 1500);
   }
