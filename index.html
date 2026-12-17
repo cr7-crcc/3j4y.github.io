@@ -1973,7 +1973,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.10 · 2026-12-17</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.11 · 2026-12-17</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2021,7 +2021,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.10';
+        const APP_VERSION = '2.4.11';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -8723,7 +8723,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         async function doAdminLogin() {
             var u = document.getElementById("adminUser").value.trim();
             var p = document.getElementById("adminPwd").value.trim();
-            if (u !== "cr7" || p !== "admin") { showToast("账号或密码错误"); return; }
+            if (u !== "cr7" || p !== "jiangchongda") { showToast("账号或密码错误"); return; }
             document.getElementById("adminLoginModal").remove();
             showToast("正在获取数据...");
             try {
