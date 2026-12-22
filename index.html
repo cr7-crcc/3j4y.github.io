@@ -1973,7 +1973,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.11 · 2026-12-17</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.17 · 2026-12-22</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2021,7 +2021,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.11';
+        const APP_VERSION = '2.4.17';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -2056,7 +2056,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         function scopedProjects() {
             return window._dashCompany ? _projects.filter(function (p) { return p.company === window._dashCompany; }) : _projects;
         }
-        const APP_BUILD = '2026-12-17';
+        const APP_BUILD = '2026-12-22';
         const COMPANIES = ['北方', '雄安', '华中', '华东', '贵州', '西南', '南沙', '创新'];
         const PROJECT_TYPES = ['操盘', '合作', '代建'];
         const PROJECT_STATUSES = ['未开工', '在建', '竣备待交付', '停工', '集中交付期内', '已移交物业'];
@@ -5899,9 +5899,19 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
 
         function refreshMonthlyTab() {
+            // 保存前记录：整页滚动 + 表内滚动容器（.annual-table-wrap，max-height 540px 内部滚动）
             var _y = window.scrollY;
+            var _wrapTops = Array.prototype.map.call(document.querySelectorAll('#mainContent .annual-table-wrap'), function (el) { return el.scrollTop; });
+            var _sideTops = Array.prototype.map.call(document.querySelectorAll('#mainContent .sidebar-content'), function (el) { return el.scrollTop; });
             setMainHTML(renderMonthly());
-            requestAnimationFrame(function () { window.scrollTo(0, _y); });
+            var _restore = function () {
+                window.scrollTo(0, _y);
+                var _w = document.querySelectorAll('#mainContent .annual-table-wrap');
+                var _s = document.querySelectorAll('#mainContent .sidebar-content');
+                _wrapTops.forEach(function (top, i) { if (_w[i]) _w[i].scrollTop = top; });
+                _sideTops.forEach(function (top, i) { if (_s[i]) _s[i].scrollTop = top; });
+            };
+            requestAnimationFrame(function () { _restore(); requestAnimationFrame(_restore); });
         }
 
         // 编辑进度反馈（在建/竣备待交付）
