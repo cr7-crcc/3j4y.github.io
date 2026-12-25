@@ -1977,7 +1977,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.31 · 2026-12-25</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.32 · 2026-12-25</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2025,7 +2025,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.31';
+        const APP_VERSION = '2.4.32';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -5856,12 +5856,16 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                                 var _due = new Date(_dl.getTime()); _due.setDate(_due.getDate() + 180);
                                 var _now = new Date(); _now.setHours(0,0,0,0);
                                 var _left = Math.round((_due - _now) / 86400000);
-                                // 以交付+180天为界：期限未到（无论是否已录入）红色倒计时；
-                                // 期限已过且渗漏已录入 → 绿色「（已录入）」；已过未录入 → 红色超期
-                                if (_left >= 0) {
-                                    _dueTxt = '<br><span style="color:var(--danger);font-weight:700;">距最后反馈 ' + _left + ' 天</span>';
-                                } else if (_hasLeak) {
+                                // 绿色「（已录入）」：渗漏已录入，且（反馈发生在期限前10天内 或 已过期限）
+                                var _luToDue = null;
+                                if (fb.lastUpdate) {
+                                    var _luD = parseLocalDate(String(fb.lastUpdate).substring(0, 10));
+                                    if (_luD) _luToDue = Math.round((_due - _luD) / 86400000);
+                                }
+                                if (_hasLeak && ((_luToDue !== null && _luToDue <= 10) || _left < 0)) {
                                     _dueTxt = '<br><span style="color:#2f7d4f;font-weight:700;">（已录入）</span>';
+                                } else if (_left >= 0) {
+                                    _dueTxt = '<br><span style="color:var(--danger);font-weight:700;">距最后反馈 ' + _left + ' 天</span>';
                                 } else {
                                     _dueTxt = '<br><span style="color:var(--danger);font-weight:700;">已超最后反馈 ' + Math.abs(_left) + ' 天</span>';
                                 }
