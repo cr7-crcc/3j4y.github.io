@@ -1977,7 +1977,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.30 · 2026-12-25</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.31 · 2026-12-25</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2025,7 +2025,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.30';
+        const APP_VERSION = '2.4.31';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -2313,6 +2313,23 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             if (!s) return 0;
             var t = Date.parse(String(s).replace(/\//g, '-'));
             return isNaN(t) ? 0 : t;
+        }
+        // 该标段所有月份中最后一次有内容的反馈（月度表显示“最后反馈”用，不随选中月份）
+        // 返回 { fb, ym }，ym 为 monthlyFeedbacks 的键名（不是 lastUpdate 的月份）
+        function latestFeedbackEntry(ph) {
+            var fbs = ph.monthlyFeedbacks || {};
+            var best = null, bestYm = '', bestT = -1;
+            Object.keys(fbs).forEach(function (ym) {
+                var fb = fbs[ym];
+                if (!feedbackHasContent(fb)) return;
+                var t = feedbackTimeMs(fb.lastUpdate);
+                if (t > bestT) { bestT = t; best = fb; bestYm = ym; }
+            });
+            return best ? { fb: best, ym: bestYm } : null;
+        }
+        function latestFeedbackOf(ph) {
+            var e = latestFeedbackEntry(ph);
+            return e ? e.fb : null;
         }
         function getPhaseLatestUpdate(ph) {
             var last = '', lastT = 0;
@@ -5550,7 +5567,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 if (selCompany && p.company !== selCompany) return;
                 (p.phases||[]).forEach(ph => {
                     if (ph.status === '已移交物业') return;
-                    allRows.push({ project: p, phase: ph, fb: getMonthFeedback(ph, viewYM, false) });
+                    allRows.push({ project: p, phase: ph, fb: (latestFeedbackOf(ph) || getMonthFeedback(ph, viewYM, false)) });
                 });
             });
             allRows.sort((a, b) => COMPANIES.indexOf(a.project.company) - COMPANIES.indexOf(b.project.company));
@@ -5952,7 +5969,13 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             if (!p) return null;
             const ph = (p.phases||[]).find(x => x.id === phid);
             if (!ph) return null;
-            const ym = getFeedbackYM();
+            let ym = getFeedbackYM();
+            // 表格显示的是“最后反馈”：当前月无内容时，编辑也定位到最后反馈所在月，避免显示与编辑错位
+            const _cur = ph.monthlyFeedbacks ? ph.monthlyFeedbacks[ym] : null;
+            if (!feedbackHasContent(_cur)) {
+                const _entry = latestFeedbackEntry(ph);
+                if (_entry && _entry.ym) ym = _entry.ym;
+            }
             const fb = getMonthFeedback(ph, ym, true);
             return { project: p, phase: ph, fb: fb, ym: ym };
         }
