@@ -1977,7 +1977,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.27 · 2026-12-25</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.28 · 2026-12-25</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2025,7 +2025,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.27';
+        const APP_VERSION = '2.4.28';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -5824,13 +5824,24 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                             // 距交付：集中交付期改为统一提示 + 交付后180天反馈期限倒计时（2026-12-25 先生定）
                             var _dueTxt = '';
                             var _dl = parseLocalDate(ph.deliveryTime);
+                            var _hasLeak = !!(t1 && t1.indicator2 && String(t1.indicator2).trim());
+                            var _recent15 = false;
+                            if (fb.lastUpdate) {
+                                var _lu = new Date(String(fb.lastUpdate).replace(/-/g, '/'));
+                                if (!isNaN(_lu.getTime())) _recent15 = (Date.now() - _lu.getTime()) <= 15 * 86400000;
+                            }
                             if (_dl) {
                                 var _due = new Date(_dl.getTime()); _due.setDate(_due.getDate() + 180);
                                 var _now = new Date(); _now.setHours(0,0,0,0);
                                 var _left = Math.round((_due - _now) / 86400000);
-                                _dueTxt = _left >= 0
-                                    ? '<br><span style="color:var(--danger);font-weight:700;">距最后反馈 ' + _left + ' 天</span>'
-                                    : '<br><span style="color:var(--danger);font-weight:700;">已超最后反馈 ' + Math.abs(_left) + ' 天</span>';
+                                // 渗漏已录入，且录入在15天内（在跟进）或已过180天期限 → 绿色「（已录入）」
+                                if (_hasLeak && (_recent15 || _left < 0)) {
+                                    _dueTxt = '<br><span style="color:#2f7d4f;font-weight:700;">（已录入）</span>';
+                                } else {
+                                    _dueTxt = _left >= 0
+                                        ? '<br><span style="color:var(--danger);font-weight:700;">距最后反馈 ' + _left + ' 天</span>'
+                                        : '<br><span style="color:var(--danger);font-weight:700;">已超最后反馈 ' + Math.abs(_left) + ' 天</span>';
+                                }
                             }
                             html += '<td style="text-align:center;font-size:0.62em;line-height:1.35;color:var(--text2);" title="集中交付期间做好2次渗漏专项检查，半年后定稿万平米渗漏点1个结论；交付后180天内完成反馈">2次渗漏专项检查<br>半年后核≤1个/万㎡' + _dueTxt + '</td>';
                             const lastDate3 = fb.lastUpdate ? fb.lastUpdate.substring(0,10) : '';
