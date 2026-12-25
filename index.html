@@ -842,6 +842,7 @@
             #sec-charts > * { grid-column: span 2; }
             #sec-charts > *:nth-child(4), #sec-charts > *:nth-child(5) { grid-column: span 3; }
         }
+        #mainContent #sec-charts canvas { height: 180px !important; }
         @media (max-width: 768px) {
             .nav-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
         }
@@ -1973,7 +1974,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.21 · 2026-12-25</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.22 · 2026-12-25</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2021,7 +2022,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.21';
+        const APP_VERSION = '2.4.22';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
