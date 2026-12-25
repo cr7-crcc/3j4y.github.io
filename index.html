@@ -1977,7 +1977,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.26 · 2026-12-25</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.27 · 2026-12-25</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2025,7 +2025,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.26';
+        const APP_VERSION = '2.4.27';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -5802,10 +5802,19 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                             const t1 = fb.twoOne;
                             // 进度概况 — 显示交付反馈
                             let delSum = '';
-                            if (t1?.issuesPerHousehold) delSum += '户均问题<b>'+t1.issuesPerHousehold+'</b>条';
-                            if (t1?.actualUnits) { const total = ph.deliveryUnits||1; delSum += (delSum?'<br>':'')+'交付率<b>'+(parseFloat(t1.actualUnits)/total*100).toFixed(1)+'%</b>'; }
-                            if (t1?.indicator2) delSum += (delSum?'<br>':'')+'渗漏: '+t1.indicator2;
-                            if (delSum && fb.lastUpdate) delSum += '<br><span style="font-size:0.62em;color:var(--text2);">'+fb.lastUpdate.substring(0,16)+'</span>';
+                            const _ts = fb.lastUpdate ? '<span style="font-size:0.62em;color:var(--text2);">'+fb.lastUpdate.substring(0,16)+'</span>' : '';
+                            if (t1?.issuesPerHousehold || t1?.actualUnits) {
+                                let _b1 = '';
+                                if (t1?.issuesPerHousehold) _b1 += '户均问题<b>'+t1.issuesPerHousehold+'</b>条';
+                                if (t1?.actualUnits) { const total = ph.deliveryUnits||1; _b1 += (_b1?'<br>':'')+'交付率<b>'+(parseFloat(t1.actualUnits)/total*100).toFixed(1)+'%</b>'; }
+                                if (_ts) _b1 += '<br>'+_ts;
+                                delSum += '<span style="color:#b4543f;">'+_b1+'</span>';
+                            }
+                            if (t1?.indicator2) {
+                                let _b2 = '渗漏: '+t1.indicator2;
+                                if (_ts) _b2 += '<br>'+_ts;
+                                delSum += (delSum ? '<br>' : '') + '<span style="color:#2f6b5a;">'+_b2+'</span>';
+                            }
                             var placeholder2 = '<span class="entry-hint">点击录入<b>两个1</b>信息</span>';
                             html += '<td style="cursor:pointer;font-size:0.78em;line-height:1.3;'+(delSum?'color:#b4543f;':'')+'" onclick="editDeliveryFeedback(\''+p.id+'\',\''+ph.id+'\')" title="点击编辑交付反馈">'+(delSum||placeholder2)+'</td>';
                             // 月度实测 — 斜杠
@@ -9378,7 +9387,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             if (!/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}[ T]\d{1,2}:\d{2}/.test(txt)) return;
             // 月度实测列始终显示自己的最后录入时间（即使与同行的进度时间相同）
             var _td = sp.closest('td');
-            if (_td && /editMonthlyMeasurement/.test(_td.getAttribute('onclick') || '')) return;
+            if (_td && /editMonthlyMeasurement|editDeliveryFeedback/.test(_td.getAttribute('onclick') || '')) return;
             var key = txt.replace(/[/.]/g, '-').substring(0, 16);
             if (seen[key]) { sp.classList.add('s45-dup-ts'); }
             else {
