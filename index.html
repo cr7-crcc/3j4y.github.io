@@ -1977,7 +1977,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.24 · 2026-12-25</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.25 · 2026-12-25</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2025,7 +2025,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.24';
+        const APP_VERSION = '2.4.25';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -5805,14 +5805,15 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                             if (t1?.issuesPerHousehold) delSum += '户均问题<b>'+t1.issuesPerHousehold+'</b>条';
                             if (t1?.actualUnits) { const total = ph.deliveryUnits||1; delSum += (delSum?'<br>':'')+'交付率<b>'+(parseFloat(t1.actualUnits)/total*100).toFixed(1)+'%</b>'; }
                             if (t1?.indicator2) delSum += (delSum?'<br>':'')+'渗漏: '+t1.indicator2;
+                            if (delSum && fb.lastUpdate) delSum += '<br><span style="font-size:0.62em;color:var(--text2);">'+fb.lastUpdate.substring(0,16)+'</span>';
                             var placeholder2 = '<span class="entry-hint">点击录入<b>两个1</b>信息</span>';
                             html += '<td style="cursor:pointer;font-size:0.78em;line-height:1.3;'+(delSum?'color:#b4543f;':'')+'" onclick="editDeliveryFeedback(\''+p.id+'\',\''+ph.id+'\')" title="点击编辑交付反馈">'+(delSum||placeholder2)+'</td>';
                             // 月度实测 — 斜杠
                             html += '<td style="text-align:center;font-size:0.78em;">'+slash2+'</td>';
                             // 承接查验数据 — 斜杠
                             html += '<td style="text-align:center;font-size:0.78em;">'+slash2+'</td>';
-                            // 距交付
-                            html += '<td style="text-align:center;font-size:0.78em;">'+formatCountdown(ph)+'</td>';
+                            // 距交付：集中交付期改为统一提示（2026-12-25 先生定）
+                            html += '<td style="text-align:center;font-size:0.62em;line-height:1.35;color:var(--text2);" title="集中交付期间做好2次渗漏专项检查，半年后定稿万平米渗漏点1个结论">2次渗漏专项检查<br>半年后核≤1个/万㎡</td>';
                             const lastDate3 = fb.lastUpdate ? fb.lastUpdate.substring(0,10) : '';
                             html += '<td style="font-size:0.62em;color:var(--text2);text-align:center;white-space:nowrap;">' + _wdot + _noteBtn + '<button class="btn btn-sm btn-danger cell-clear-x" style="font-size:0.72em;padding:2px 7px;" onclick="clearMonthlyFeedback(\''+p.id+'\',\''+ph.id+'\')" title="清除该标段本月全部反馈数据（会二次确认）">✕</button></td>';
                         }
