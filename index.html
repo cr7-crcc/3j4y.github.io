@@ -843,6 +843,9 @@
             #sec-charts > *:nth-child(4), #sec-charts > *:nth-child(5) { grid-column: span 3; }
         }
         #mainContent #sec-charts canvas { height: 180px !important; }
+        .chart-legend-html { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 0.7em; color: var(--text2); margin: 2px 0 4px; line-height: 1.5; }
+        .chart-legend-html .lg-i { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+        .chart-legend-html .lg-d { width: 9px; height: 9px; border-radius: 2px; flex: none; }
         @media (max-width: 768px) {
             .nav-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
         }
@@ -1974,7 +1977,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.22 · 2026-12-25</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.23 · 2026-12-25</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2022,7 +2025,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.22';
+        const APP_VERSION = '2.4.23';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -3716,9 +3719,9 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             html += '<div class="card" style="padding:14px;"><div class="dash-title">📊 各项目状态分布（面积）</div><div id="statusAreaSummary" style="font-size:0.72em;color:var(--text2);margin-bottom:4px;"></div><canvas id="chartStatusArea"></canvas><div class="chart-cap">单位：万m²（标段面积合计）｜口径：仅计已录面积，未录标段见上方红字</div></div>';
             // 图表3: 各公司面积统计
             // 图表4: 每年竣备交付
-            html += '<div class="card" style="padding:14px;"><div class="dash-title" style="margin-bottom:2px;" id="annualDeliveryTitle">各公司每年竣备/交付数量</div><div id="annualDelSummary" style="font-size:0.72em;color:var(--text2);margin-bottom:2px;"></div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:6px;" id="annualDeliveryYears"></div><canvas id="chartAnnualDelivery"></canvas><div class="chart-cap">单位：个（标段）｜口径：按实际录入的竣备/交付日期落在所选年份计数；计划对比见上方交房偏差行</div><div id="annualDevDetail"></div></div>';
+            html += '<div class="card" style="padding:14px;"><div class="dash-title" style="margin-bottom:2px;" id="annualDeliveryTitle">各公司每年竣备/交付数量</div><div id="annualDelSummary" style="font-size:0.72em;color:var(--text2);margin-bottom:2px;"></div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:6px;" id="annualDeliveryYears"></div><div id="annualDeliveryLegend" class="chart-legend-html"></div><canvas id="chartAnnualDelivery"></canvas><div class="chart-cap">单位：个（标段）｜口径：按实际录入的竣备/交付日期落在所选年份计数；计划对比见上方交房偏差行</div><div id="annualDevDetail"></div></div>';
             // 图表5: 每年项目状态
-            html += '<div class="card" style="padding:14px;"><div class="dash-title" style="margin-bottom:2px;" id="annualStatusTitle">按竣备/交付年份归档的标段当前状态</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:6px;" id="annualStatusYears"></div><canvas id="chartAnnualStatus"></canvas><div class="chart-cap" id="annualStatusCap">单位：个（标段）｜口径：按竣备/交付年份归档后的当前状态；无日期标段不计入</div></div>';
+            html += '<div class="card" style="padding:14px;"><div class="dash-title" style="margin-bottom:2px;" id="annualStatusTitle">按竣备/交付年份归档的标段当前状态</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:6px;" id="annualStatusYears"></div><div id="annualStatusLegend" class="chart-legend-html"></div><canvas id="chartAnnualStatus"></canvas><div class="chart-cap" id="annualStatusCap">单位：个（标段）｜口径：按竣备/交付年份归档后的当前状态；无日期标段不计入</div></div>';
             html += '</div>';
 
             // 项目拿地时间柱状图（按类型分色）
@@ -4473,10 +4476,18 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                 }
                 var _devEl = document.getElementById('annualDevDetail');
                 if (_devEl) _devEl.innerHTML = _devHtml;
+                (function(){
+                    var lg = document.getElementById('annualDeliveryLegend');
+                    if (lg) lg.innerHTML = datasets.map(function(d){
+                        var isJf = String(d.label).indexOf('交付') >= 0;
+                        var col = isJf ? (d.borderColor || d.backgroundColor) : d.backgroundColor;
+                        return '<span class="lg-i"><span class="lg-d" style="background:' + (isJf ? 'transparent' : col) + ';' + (isJf ? 'border:1px dashed ' + col + ';' : '') + '"></span>' + d.label + '</span>';
+                    }).join('');
+                })();
                 window._chartAnnualDelivery = safeChart(ctx4, {
                     type: 'bar',
                     data: { labels: COMPANIES, datasets: datasets },
-                    options: { responsive: true, plugins: { legend: { labels: { filter: function(item) { return !item.hidden; } } }, tooltip: { callbacks: { label: function(ctx) {
+                    options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(ctx) {
                                     const company = ctx.chart.data.labels[ctx.dataIndex];
                                     const ds = ctx.dataset;
                                     const key = ds.label.includes('竣备') ? '竣备' : '交付';
@@ -4531,10 +4542,18 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
                     hidden: y !== thisYear,
                     year: y
                 })));
+                (function(){
+                    var lg = document.getElementById('annualStatusLegend');
+                    if (!lg) return;
+                    var seen = {};
+                    lg.innerHTML = ds.filter(function(d){ return !d.hidden; }).filter(function(d){ if (seen[d.label]) return false; seen[d.label] = 1; return true; }).map(function(d){
+                        return '<span class="lg-i"><span class="lg-d" style="background:' + d.backgroundColor + '"></span>' + d.label + '</span>';
+                    }).join('');
+                })();
                 window._chartAnnualStatus = safeChart(ctx5, {
                     type: 'bar',
                     data: { labels: COMPANIES, datasets: ds },
-                    options: { responsive: true, plugins: { legend: { labels: { filter: function(item) { return !item.hidden; } } }, tooltip: { callbacks: { label: function(ctx) {
+                    options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(ctx) {
                                     const company = ctx.chart.data.labels[ctx.dataIndex];
                                     const status = ctx.dataset.label;
                                     const projMap = annualStatusDetail[company]?.[ctx.dataset.year]?.[status] || {};
