@@ -1972,7 +1972,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         </div>
     </div>
 
-    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.19 · 2026-12-25</span></div>
+    <div class="app-foot no-print"><span>CRCCRE 质监「三阶四验」台账 · 内部数据采集与监督看板 · 口径见「数据字典」</span><span>v2.4.20 · 2026-12-25</span></div>
     <div id="toastContainer"></div>
     <button id="backTop" class="no-print" title="回到顶部" aria-label="回到顶部" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
     <div class="quick-tooltip" id="quickTooltip" style="opacity:0;"></div>
@@ -2020,7 +2020,7 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
         }
         const STORAGE_KEY = 'crccre_three_four_check_data';
         const USER_NAME = 'cr7';
-        const APP_VERSION = '2.4.19';
+        const APP_VERSION = '2.4.20';
         // 层级视角：null=全集团；否则公司名
         window._dashCompany = localStorage.getItem('crccre_dash_company') || null;
         function setDashCompany(c) {
@@ -3713,7 +3713,6 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             // 图表2b: 各项目状态分布（面积）
             html += '<div class="card" style="padding:14px;"><div class="dash-title">📊 各项目状态分布（面积）</div><div id="statusAreaSummary" style="font-size:0.72em;color:var(--text2);margin-bottom:4px;"></div><canvas id="chartStatusArea"></canvas><div class="chart-cap">单位：万m²（标段面积合计）｜口径：仅计已录面积，未录标段见上方红字</div></div>';
             // 图表3: 各公司面积统计
-            html += '<div class="card" style="padding:14px;"><div class="dash-title">📊 各公司面积统计(万m²)</div><div id="areaStatsSummary" style="font-size:0.72em;color:var(--text2);margin-bottom:4px;"></div><canvas id="chartAreaStats"></canvas><div class="chart-cap">单位：万m²｜口径：按项目类型汇总已录标段面积｜项目级与标段级面积不可混比</div></div>';
             // 图表4: 每年竣备交付
             html += '<div class="card" style="padding:14px;"><div class="dash-title" style="margin-bottom:2px;" id="annualDeliveryTitle">各公司每年竣备/交付数量</div><div id="annualDelSummary" style="font-size:0.72em;color:var(--text2);margin-bottom:2px;"></div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:6px;" id="annualDeliveryYears"></div><canvas id="chartAnnualDelivery"></canvas><div class="chart-cap">单位：个（标段）｜口径：按实际录入的竣备/交付日期落在所选年份计数；计划对比见上方交房偏差行</div><div id="annualDevDetail"></div></div>';
             // 图表5: 每年项目状态
@@ -3735,7 +3734,6 @@ body.theme-apple .annual-table-wrap thead th.s44-fz { background: #f2f2f7 !impor
             const landYMs = Object.keys(landTypeCounts).sort();
             if (landYMs.length > 0) {
                 const typeColors2 = { '操盘':'#6f8a63', '合作':'#b06277', '代建':'#ad8148' };
-                html += '<div class="card" style="padding:14px;"><div class="dash-title" style="margin-bottom:8px;">📅 项目拿地时间分布</div><div style="height:220px;"><canvas id="chartLandAcquisition"></canvas><div class="chart-cap">项目级｜单位：个（项目）｜口径：按拿地时间年份分布，与标段级图不可混比</div></div></div>';
                 setTimeout(() => {
                     const ctx = document.getElementById('chartLandAcquisition');
                     if (ctx) {
